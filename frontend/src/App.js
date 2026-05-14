@@ -1,24 +1,24 @@
-import logo from "./logo.svg";
-import "./App.css";
+import { BrowserRouter, Routes, Route } from "react-router-dom";
+
+import Dashboard from "./pages/Dashboard";
+import RawMaterials from "./pages/RawMaterials";
+import Production from "./pages/Production";
+import FinishedGoods from "./pages/FinishedGoods";
+import Distribution from "./pages/Distribution";
+import Reports from "./pages/Reports";
 
 function App() {
   return (
-    <div className="App container mx-auto p-4 bg-gray-100 min-h-screen   ">
-      <header className="App-header mb-4 bg-green-500 text-white p-4 rounded">
-        <img src={logo} className="App-logo" alt="logo" />
-        <p>
-          Edit <code>src/App.js</code> and save to reload.
-        </p>
-        <a
-          className="App-link"
-          href="https://reactjs.org"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Learn React
-        </a>
-      </header>
-    </div>
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<Dashboard />} />
+        <Route path="/raw-materials" element={<RawMaterials />} />
+        <Route path="/production" element={<Production />} />
+        <Route path="/finished-goods" element={<FinishedGoods />} />
+        <Route path="/distribution" element={<Distribution />} />
+        <Route path="/reports" element={<Reports />} />
+      </Routes>
+    </BrowserRouter>
   );
 }
 
