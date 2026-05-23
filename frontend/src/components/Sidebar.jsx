@@ -24,8 +24,13 @@ export default function Sidebar() {
       icon: <Boxes size={20} />,
     },
     {
-      name: "Production",
-      path: "/production",
+      name: "Production IN",
+      path: "/production_In",
+      icon: <Factory size={20} />,
+    },
+    {
+      name: "Production OUT",
+      path: "/production_out",
       icon: <Factory size={20} />,
     },
     {

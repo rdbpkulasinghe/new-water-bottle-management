@@ -8,24 +8,22 @@ export default function ProductionForm({
   setEditingMaterial,
 }) {
   const [formData, setFormData] = useState({
+    date: "",
     materialType: "",
     bottleSize: "",
     labelType: "",
     lidType: "",
     handleType: "",
     quantity: "",
-    supplier: "",
     price: "",
   });
 
-  // Load editing data
   useEffect(() => {
     if (editingMaterial) {
       setFormData(editingMaterial);
     }
   }, [editingMaterial]);
 
-  // Material Options
   const bottleSizes = ["500ml", "1L", "1.5L", "5L", "19L"];
 
   const labelTypes = [
@@ -61,10 +59,7 @@ export default function ProductionForm({
     if (editingMaterial) {
       const updatedMaterials = materials.map((material) =>
         material.id === editingMaterial.id
-          ? {
-              ...formData,
-              id: editingMaterial.id,
-            }
+          ? { ...formData, id: editingMaterial.id }
           : material
       );
 
@@ -86,10 +81,21 @@ export default function ProductionForm({
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
       <div className="bg-white w-full max-w-lg rounded-2xl p-6">
         <h2 className="text-2xl font-bold mb-6">
-          {editingMaterial ? "Edit Material" : "Add Material"}
+          {editingMaterial ? "Edit Production" : "Add Production"}
         </h2>
 
         <form onSubmit={handleSubmit} className="space-y-4">
+
+          {/* Date */}
+          <input
+            type="date"
+            name="date"
+            value={formData.date}
+            onChange={handleChange}
+            className="w-full border p-3 rounded-xl"
+            required
+          />
+
           {/* Material Type */}
           <select
             name="materialType"
@@ -113,7 +119,6 @@ export default function ProductionForm({
             className="w-full border p-3 rounded-xl"
           >
             <option value="">Select Bottle Size</option>
-
             {bottleSizes.map((size) => (
               <option key={size} value={size}>
                 {size}
@@ -129,7 +134,6 @@ export default function ProductionForm({
             className="w-full border p-3 rounded-xl"
           >
             <option value="">Select Label Type</option>
-
             {labelTypes.map((label) => (
               <option key={label} value={label}>
                 {label}
@@ -145,7 +149,6 @@ export default function ProductionForm({
             className="w-full border p-3 rounded-xl"
           >
             <option value="">Select Lid Type</option>
-
             {lidTypes.map((lid) => (
               <option key={lid} value={lid}>
                 {lid}
@@ -161,7 +164,6 @@ export default function ProductionForm({
             className="w-full border p-3 rounded-xl"
           >
             <option value="">Select Handle Type</option>
-
             {handleTypes.map((handle) => (
               <option key={handle} value={handle}>
                 {handle}
@@ -177,16 +179,7 @@ export default function ProductionForm({
             value={formData.quantity}
             onChange={handleChange}
             className="w-full border p-3 rounded-xl"
-          />
-
-          {/* Supplier */}
-          <input
-            type="text"
-            name="supplier"
-            placeholder="Supplier"
-            value={formData.supplier}
-            onChange={handleChange}
-            className="w-full border p-3 rounded-xl"
+            required
           />
 
           {/* Price */}
@@ -197,6 +190,7 @@ export default function ProductionForm({
             value={formData.price}
             onChange={handleChange}
             className="w-full border p-3 rounded-xl"
+            required
           />
 
           <div className="flex justify-end gap-3 pt-4">

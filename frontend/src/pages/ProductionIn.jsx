@@ -1,19 +1,20 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import MainLayout from "../layouts/MainLayout";
-import ProductionForm from "../components/productiondetails/productionForm";
-import ProductionTable from "../components/productiondetails/productionTable";
+import ProductionForm from "../components/productiondetails/production_inForm";
+import ProductionTable from "../components/productiondetails/production_inTable";
 
-export default function RawMaterials() {
+export default function ProductionIn() {
   const [materials, setMaterials] = useState([
     {
       id: 1,
+      date: "2025-07-25",
       materialType: "Bottle",
       bottleSize: "5L",
       labelType: "Customer Label - 5L",
       lidType: "Blue Lid",
       handleType: "5L Handle",
+      inOut: "IN",
       quantity: 1000,
-      supplier: "ABC Suppliers",
       price: 20,
     },
   ]);
@@ -26,7 +27,9 @@ export default function RawMaterials() {
     (material) =>
       material.materialType.toLowerCase().includes(search.toLowerCase()) ||
       material.bottleSize.toLowerCase().includes(search.toLowerCase()) ||
-      material.labelType.toLowerCase().includes(search.toLowerCase())
+      material.labelType.toLowerCase().includes(search.toLowerCase()) ||
+      material.lidType.toLowerCase().includes(search.toLowerCase()) ||
+      material.handleType.toLowerCase().includes(search.toLowerCase())
   );
 
   const handleDelete = (id) => {
@@ -46,7 +49,7 @@ export default function RawMaterials() {
       <div className="flex flex-col md:flex-row justify-between md:items-center gap-4 mb-6">
         <input
           type="text"
-          placeholder="Search materials..."
+          placeholder="Search production..."
           className="w-full md:w-80 border p-3 rounded-xl"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -61,7 +64,7 @@ export default function RawMaterials() {
           }}
           className="bg-blue-900 text-white px-5 py-3 rounded-xl"
         >
-          Add Material
+          Add Production
         </button>
       </div>
 
