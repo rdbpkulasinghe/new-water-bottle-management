@@ -32,12 +32,7 @@ export default function ProductionForm({
     "Customer Label - 19L",
   ];
 
-  const lidTypes = [
-    "White Lid",
-    "Blue Lid",
-    "Red Lid",
-    "19L Cap",
-  ];
+  const lidTypes = ["White Lid", "Blue Lid", "Red Lid", "19L Cap"];
 
   const handleTypes = [
     "Plastic Handle",
@@ -60,7 +55,7 @@ export default function ProductionForm({
       const updatedMaterials = materials.map((material) =>
         material.id === editingMaterial.id
           ? { ...formData, id: editingMaterial.id }
-          : material
+          : material,
       );
 
       setMaterials(updatedMaterials);
@@ -85,7 +80,6 @@ export default function ProductionForm({
         </h2>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-
           {/* Date */}
           <input
             type="date"

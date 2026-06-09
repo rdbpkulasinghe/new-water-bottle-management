@@ -29,13 +29,11 @@ export default function ProductionIn() {
       material.bottleSize.toLowerCase().includes(search.toLowerCase()) ||
       material.labelType.toLowerCase().includes(search.toLowerCase()) ||
       material.lidType.toLowerCase().includes(search.toLowerCase()) ||
-      material.handleType.toLowerCase().includes(search.toLowerCase())
+      material.handleType.toLowerCase().includes(search.toLowerCase()),
   );
 
   const handleDelete = (id) => {
-    const updatedMaterials = materials.filter(
-      (material) => material.id !== id
-    );
+    const updatedMaterials = materials.filter((material) => material.id !== id);
     setMaterials(updatedMaterials);
   };
 
