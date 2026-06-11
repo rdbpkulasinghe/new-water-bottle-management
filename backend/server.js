@@ -20,17 +20,28 @@ app.use(express.json());
 
 // ROUTES
 
+const supplierRoutes = require("./routes/supplierRoutes");
 const materialRoutes = require("./routes/materialRoutes");
-const productionRoutes = require("./routes/productionRoutes");
+const rawMaterialInRoutes = require("./routes/rawMaterialInRoutes");
+const productionInRoutes = require("./routes/productionInRoutes");
+const productionOutRoutes = require("./routes/productionOutRoutes");
+const deliveryRoutes = require("./routes/deliveryRoutes");
+const customerRoutes = require("./routes/customerRoutes");
+
 // Base route
 app.get("/", (req, res) => {
   res.send("Backend API is running 🚀");
 });
 
-// Materials API
-app.use("/api/materials", materialRoutes);
+// API
 
-app.use("/api/production", productionRoutes);
+app.use("/api/suppliers", supplierRoutes);
+app.use("/api/materials", materialRoutes);
+app.use("/api/raw-material-in", rawMaterialInRoutes);
+app.use("/api/production-in", productionInRoutes);
+app.use("/api/production-out", productionOutRoutes);
+app.use("/api/deliveries", deliveryRoutes);
+app.use("/api/customers", customerRoutes);
 
 // ERROR HANDLING
 

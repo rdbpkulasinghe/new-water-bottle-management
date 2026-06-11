@@ -5,7 +5,7 @@ const router = express.Router();
 const {
   getMaterials,
   getMaterialById,
-  addMaterial,
+  createMaterial,
   updateMaterial,
   deleteMaterial,
 } = require("../controllers/materialController");
@@ -14,7 +14,7 @@ router.get("/", getMaterials);
 
 router.get("/:id", getMaterialById);
 
-router.post("/", addMaterial);
+router.post("/", createMaterial);
 
 router.put("/:id", updateMaterial);
 
