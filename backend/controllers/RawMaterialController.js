@@ -4,12 +4,15 @@ const db = require("../config/db");
 const getMaterials = async (req, res) => {
   try {
     const [rows] = await db.query(`
-      SELECT
+      SELECT 
         rm.*,
-        s.supplier_name
+        s.supplier_name,
+        mt.material_type_name,
+        ms.size_name
       FROM raw_material rm
-      LEFT JOIN supplier s
-      ON rm.supplier_id = s.supplier_id
+      LEFT JOIN supplier s ON rm.supplier_id = s.supplier_id
+      LEFT JOIN material_type mt ON rm.material_type_id = mt.material_type_id
+      LEFT JOIN material_size ms ON rm.material_size_id = ms.material_size_id
       WHERE rm.is_active = 1
       ORDER BY rm.material_id DESC
     `);
@@ -21,6 +24,7 @@ const getMaterials = async (req, res) => {
     res.status(500).json({
       success: false,
       message: "Failed to fetch materials",
+      error: error.message,
     });
   }
 };
@@ -55,21 +59,35 @@ const getMaterialById = async (req, res) => {
 // CREATE MATERIAL
 const createMaterial = async (req, res) => {
   try {
-    const { supplier_id, material_type, material_name, unit, unit_price } =
-      req.body;
+    const {
+      supplier_id,
+      material_type_id,
+      material_size_id,
+      material_name,
+      unit,
+      unit_price,
+    } = req.body;
 
     const [result] = await db.query(
       `INSERT INTO raw_material
       (
         supplier_id,
-        material_type,
+        material_type_id,
+        material_size_id,
         material_name,
         unit,
         unit_price,
         is_active
       )
-      VALUES (?, ?, ?, ?, ?, 1)`,
-      [supplier_id, material_type, material_name, unit, unit_price],
+      VALUES (?, ?, ?, ?, ?, ?, 1)`,
+      [
+        supplier_id,
+        material_type_id,
+        material_size_id,
+        material_name,
+        unit,
+        unit_price,
+      ],
     );
 
     res.status(201).json({
@@ -83,6 +101,7 @@ const createMaterial = async (req, res) => {
     res.status(500).json({
       success: false,
       message: "Failed to create material",
+      error: error.message,
     });
   }
 };
@@ -90,21 +109,29 @@ const createMaterial = async (req, res) => {
 // UPDATE MATERIAL
 const updateMaterial = async (req, res) => {
   try {
-    const { supplier_id, material_type, material_name, unit, unit_price } =
-      req.body;
+    const {
+      supplier_id,
+      material_type_id,
+      material_size_id,
+      material_name,
+      unit,
+      unit_price,
+    } = req.body;
 
     const [result] = await db.query(
       `UPDATE raw_material
        SET
        supplier_id=?,
-       material_type=?,
+       material_type_id=?,
+       material_size_id=?,
        material_name=?,
        unit=?,
        unit_price=?
        WHERE material_id=?`,
       [
         supplier_id,
-        material_type,
+        material_type_id,
+        material_size_id,
         material_name,
         unit,
         unit_price,
@@ -129,6 +156,7 @@ const updateMaterial = async (req, res) => {
     res.status(500).json({
       success: false,
       message: "Failed to update material",
+      error: error.message,
     });
   }
 };
