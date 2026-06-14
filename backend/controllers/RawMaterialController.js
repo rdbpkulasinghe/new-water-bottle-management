@@ -10,6 +10,7 @@ const getMaterials = async (req, res) => {
       FROM raw_material rm
       LEFT JOIN supplier s
       ON rm.supplier_id = s.supplier_id
+      WHERE rm.is_active = 1
       ORDER BY rm.material_id DESC
     `);
 
@@ -29,7 +30,7 @@ const getMaterialById = async (req, res) => {
   try {
     const [rows] = await db.query(
       `SELECT * FROM raw_material
-       WHERE material_id = ?`,
+       WHERE material_id = ? AND is_active = 1`,
       [req.params.id],
     );
 
@@ -64,9 +65,10 @@ const createMaterial = async (req, res) => {
         material_type,
         material_name,
         unit,
-        unit_price
+        unit_price,
+        is_active
       )
-      VALUES (?, ?, ?, ?, ?)`,
+      VALUES (?, ?, ?, ?, ?, 1)`,
       [supplier_id, material_type, material_name, unit, unit_price],
     );
 
@@ -135,7 +137,7 @@ const updateMaterial = async (req, res) => {
 const deleteMaterial = async (req, res) => {
   try {
     const [result] = await db.query(
-      "DELETE FROM raw_material WHERE material_id=?",
+      "UPDATE raw_material SET is_active = 0 WHERE material_id = ?",
       [req.params.id],
     );
 

@@ -4,7 +4,7 @@ const db = require("../config/db");
 const getSuppliers = async (req, res) => {
   try {
     const [rows] = await db.query(
-      "SELECT * FROM supplier ORDER BY supplier_id DESC",
+      "SELECT * FROM supplier WHERE is_active = 1 ORDER BY supplier_id DESC",
     );
 
     res.status(200).json(rows);
@@ -22,7 +22,7 @@ const getSuppliers = async (req, res) => {
 const getSupplierById = async (req, res) => {
   try {
     const [rows] = await db.query(
-      "SELECT * FROM supplier WHERE supplier_id=?",
+      "SELECT * FROM supplier WHERE supplier_id=? AND is_active = 1",
       [req.params.id],
     );
 
@@ -51,17 +51,17 @@ const createSupplier = async (req, res) => {
 
     const [result] = await db.query(
       `INSERT INTO supplier
-      (
-        supplier_name,
-        contact_person,
-        phone,
-        email,
-        address
-      )
-      VALUES (?, ?, ?, ?, ?)`,
-      [supplier_name, contact_person, phone, email, address],
+  (
+    supplier_name,
+    contact_person,
+    phone,
+    email,
+    address,
+    is_active
+  )
+  VALUES (?, ?, ?, ?, ?, ?)`,
+      [supplier_name, contact_person, phone, email, address, 1],
     );
-
     res.status(201).json({
       success: true,
       message: "Supplier created successfully",
@@ -119,7 +119,7 @@ const updateSupplier = async (req, res) => {
 const deleteSupplier = async (req, res) => {
   try {
     const [result] = await db.query(
-      "DELETE FROM supplier WHERE supplier_id=?",
+      "UPDATE supplier SET is_active = 0 WHERE supplier_id = ?",
       [req.params.id],
     );
 
@@ -144,10 +144,41 @@ const deleteSupplier = async (req, res) => {
   }
 };
 
+//restore supplier
+
+const restoreSupplier = async (req, res) => {
+  try {
+    const [result] = await db.query(
+      "UPDATE supplier SET is_active = 1 WHERE supplier_id = ?",
+      [req.params.id],
+    );
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Supplier not found",
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "Supplier restored successfully",
+    });
+  } catch (error) {
+    console.log(error);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to restore supplier",
+    });
+  }
+};
+
 module.exports = {
   getSuppliers,
   getSupplierById,
   createSupplier,
   updateSupplier,
   deleteSupplier,
+  restoreSupplier,
 };

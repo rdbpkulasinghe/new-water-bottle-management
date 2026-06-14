@@ -8,7 +8,7 @@ const {
   createMaterial,
   updateMaterial,
   deleteMaterial,
-} = require("../controllers/materialController");
+} = require("../controllers/RawMaterialController");
 
 router.get("/", getMaterials);
 

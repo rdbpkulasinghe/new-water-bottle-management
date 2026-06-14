@@ -21,7 +21,7 @@ app.use(express.json());
 // ROUTES
 
 const supplierRoutes = require("./routes/supplierRoutes");
-const materialRoutes = require("./routes/materialRoutes");
+const materialRoutes = require("./routes/RawMaterialRoutes");
 const rawMaterialInRoutes = require("./routes/rawMaterialInRoutes");
 const productionInRoutes = require("./routes/productionInRoutes");
 const productionOutRoutes = require("./routes/productionOutRoutes");
