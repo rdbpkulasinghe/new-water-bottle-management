@@ -1,14 +1,17 @@
 const db = require("../config/db");
 
-//
-// GET ALL PRODUCTION IN
-//
 const getProductionIn = async (req, res) => {
   try {
     const [rows] = await db.query(`
-      SELECT *
-      FROM production_in
-      ORDER BY prod_in_id DESC
+      SELECT 
+        pi.*,
+        s.shift_name,
+        s.start_time,
+        s.end_time
+      FROM production_in pi
+      LEFT JOIN shift s ON pi.shift_id = s.shift_id
+      WHERE pi.is_active = 1
+      ORDER BY pi.prod_in_id DESC
     `);
 
     res.status(200).json(rows);
@@ -16,7 +19,7 @@ const getProductionIn = async (req, res) => {
     console.log(error);
     res.status(500).json({
       success: false,
-      message: "Failed to fetch production in",
+      message: "Failed to fetch production",
     });
   }
 };
@@ -41,7 +44,13 @@ const getProductionInById = async (req, res) => {
     }
 
     const [details] = await db.query(
-      `SELECT * FROM production_in_detail WHERE prod_in_id = ?`,
+      `SELECT 
+        pd.*,
+        rm.material_name,
+        rm.material_type
+      FROM production_in_detail pd
+      LEFT JOIN raw_material rm ON pd.material_id = rm.material_id
+      WHERE pd.prod_in_id = ?`,
       [id],
     );
 
@@ -67,62 +76,70 @@ const createProductionIn = async (req, res) => {
   try {
     await connection.beginTransaction();
 
-    const { in_date, shift, operator_name, remarks, items } = req.body;
+    const { in_date, shift_id, operator_name, remarks, items } = req.body;
 
     // 1. Insert production header
     const [result] = await connection.query(
       `INSERT INTO production_in
-      (in_date, shift, operator_name, remarks)
+      (in_date, shift_id, operator_name, remarks)
       VALUES (?, ?, ?, ?)`,
-      [in_date, shift, operator_name, remarks],
+      [in_date, shift_id, operator_name, remarks],
     );
 
     const prod_in_id = result.insertId;
 
     // 2. Loop items
     for (let item of items) {
-      const { bottle_size, label_type, lid_type, handle_type, quantity } = item;
+      const { material_id, quantity } = item;
 
-      // Insert production detail
+      // 3. Insert detail
       await connection.query(
         `INSERT INTO production_in_detail
-        (prod_in_id, bottle_size, label_type, lid_type, handle_type, quantity)
-        VALUES (?, ?, ?, ?, ?, ?)`,
-        [prod_in_id, bottle_size, label_type, lid_type, handle_type, quantity],
+        (prod_in_id, material_id, quantity)
+        VALUES (?, ?, ?)`,
+        [prod_in_id, material_id, quantity],
       );
 
-      // 3. Check finished goods stock
+      // 4. CHECK STOCK
       const [stock] = await connection.query(
-        `SELECT * FROM finished_goods_stock
-         WHERE bottle_size=? AND label_type=? AND lid_type=? AND handle_type=?`,
-        [bottle_size, label_type, lid_type, handle_type],
+        `SELECT * FROM raw_material_stock WHERE material_id = ?`,
+        [material_id],
       );
 
       if (stock.length === 0) {
-        // CREATE STOCK
-        await connection.query(
-          `INSERT INTO finished_goods_stock
-          (bottle_size, label_type, lid_type, handle_type, in_quantity, out_quantity, current_balance)
-          VALUES (?, ?, ?, ?, ?, 0, ?)`,
-          [bottle_size, label_type, lid_type, handle_type, quantity, quantity],
-        );
-      } else {
-        // UPDATE STOCK
-        await connection.query(
-          `UPDATE finished_goods_stock
-           SET in_quantity = in_quantity + ?,
-               current_balance = current_balance + ?
-           WHERE bottle_size=? AND label_type=? AND lid_type=? AND handle_type=?`,
-          [quantity, quantity, bottle_size, label_type, lid_type, handle_type],
-        );
+        await connection.rollback();
+        return res.status(400).json({
+          success: false,
+          message: `Stock not found for material_id ${material_id}`,
+        });
       }
+
+      const currentStock = stock[0].current_balance;
+
+      // 5. CHECK ENOUGH STOCK
+      if (currentStock < quantity) {
+        await connection.rollback();
+        return res.status(400).json({
+          success: false,
+          message: `Not enough stock for material_id ${material_id}`,
+        });
+      }
+
+      // 6. REDUCE STOCK
+      await connection.query(
+        `UPDATE raw_material_stock
+         SET total_issue_qty = total_issue_qty + ?,
+             current_balance = current_balance - ?
+         WHERE material_id = ?`,
+        [quantity, quantity, material_id],
+      );
     }
 
     await connection.commit();
 
     res.status(201).json({
       success: true,
-      message: "Production created successfully",
+      message: "Production created and stock updated successfully",
       prod_in_id,
     });
   } catch (error) {
@@ -132,6 +149,7 @@ const createProductionIn = async (req, res) => {
     res.status(500).json({
       success: false,
       message: "Failed to create production",
+      error: error.message,
     });
   } finally {
     connection.release();
@@ -149,38 +167,19 @@ const deleteProductionIn = async (req, res) => {
 
     const { id } = req.params;
 
-    // Get details first
     const [details] = await connection.query(
       `SELECT * FROM production_in_detail WHERE prod_in_id = ?`,
       [id],
     );
 
     if (details.length === 0) {
+      await connection.rollback();
       return res.status(404).json({
         success: false,
         message: "Production not found",
       });
     }
 
-    // Reverse stock
-    for (let item of details) {
-      await connection.query(
-        `UPDATE finished_goods_stock
-         SET in_quantity = in_quantity - ?,
-             current_balance = current_balance - ?
-         WHERE bottle_size=? AND label_type=? AND lid_type=? AND handle_type=?`,
-        [
-          item.quantity,
-          item.quantity,
-          item.bottle_size,
-          item.label_type,
-          item.lid_type,
-          item.handle_type,
-        ],
-      );
-    }
-
-    // Delete details + header
     await connection.query(
       `DELETE FROM production_in_detail WHERE prod_in_id = ?`,
       [id],
@@ -194,7 +193,7 @@ const deleteProductionIn = async (req, res) => {
 
     res.status(200).json({
       success: true,
-      message: "Production deleted and stock reversed",
+      message: "Production deleted successfully",
     });
   } catch (error) {
     await connection.rollback();
@@ -203,6 +202,7 @@ const deleteProductionIn = async (req, res) => {
     res.status(500).json({
       success: false,
       message: "Failed to delete production",
+      error: error.message,
     });
   } finally {
     connection.release();

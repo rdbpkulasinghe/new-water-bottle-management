@@ -27,6 +27,9 @@ const productionInRoutes = require("./routes/productionInRoutes");
 const productionOutRoutes = require("./routes/productionOutRoutes");
 const deliveryRoutes = require("./routes/deliveryRoutes");
 const customerRoutes = require("./routes/customerRoutes");
+const materialTypeRoutes = require("./routes/materialTypeRoutes");
+const materialSizeRoutes = require("./routes/materialSizeRoutes");
+const shiftRoutes = require("./routes/shiftRoutes");
 
 // Base route
 app.get("/", (req, res) => {
@@ -42,6 +45,9 @@ app.use("/api/production-in", productionInRoutes);
 app.use("/api/production-out", productionOutRoutes);
 app.use("/api/deliveries", deliveryRoutes);
 app.use("/api/customers", customerRoutes);
+app.use("/api/material-types", materialTypeRoutes);
+app.use("/api/material-sizes", materialSizeRoutes);
+app.use("/api/shifts", shiftRoutes);
 
 // ERROR HANDLING
 
