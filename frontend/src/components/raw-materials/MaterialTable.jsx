@@ -1,49 +1,45 @@
 export default function MaterialTable({ materials, onEdit, onDelete }) {
   return (
-    <div className="bg-white rounded-2xl shadow-sm p-5 overflow-x-auto">
+    <div className="bg-white p-5 rounded-2xl shadow overflow-x-auto">
       <table className="w-full">
         <thead>
           <tr className="border-b">
-            <th className="text-left p-3">Name</th>
-            <th className="text-left p-3">Category</th>
-            <th className="text-left p-3">Quantity</th>
-            <th className="text-left p-3">Supplier</th>
-            <th className="text-left p-3">Price</th>
-            <th className="text-left p-3">Received Date</th>
-            <th className="text-left p-3">Description</th>
-            <th className="text-left p-3">Actions</th>
+            <th className="p-3">Name</th>
+            <th className="p-3">Type</th>
+            <th className="p-3">Size</th>
+            <th className="p-3">Supplier</th>
+            <th className="p-3">Price</th>
+            <th className="p-3">Actions</th>
           </tr>
         </thead>
 
         <tbody>
           {materials.length === 0 ? (
             <tr>
-              <td colSpan="8" className="text-center p-5 text-gray-500">
+              <td colSpan="6" className="text-center p-5 text-gray-500">
                 No materials found
               </td>
             </tr>
           ) : (
-            materials.map((material) => (
-              <tr key={material.id} className="border-b hover:bg-gray-50">
-                <td className="p-3">{material.name}</td>
-                <td className="p-3">{material.category}</td>
-                <td className="p-3">{material.quantity}</td>
-                <td className="p-3">{material.supplier}</td>
-                <td className="p-3">Rs. {material.unit_price}</td>
-                <td className="p-3">{material.received_date}</td>
-                <td className="p-3">{material.description}</td>
+            materials.map((m) => (
+              <tr key={m.material_id} className="border-b hover:bg-gray-50">
+                <td className="p-3">{m.material_name}</td>
+                <td className="p-3">{m.material_type_name}</td>
+                <td className="p-3">{m.size_name}</td>
+                <td className="p-3">{m.supplier_name}</td>
+                <td className="p-3">Rs. {m.unit_price}</td>
 
                 <td className="p-3 flex gap-2">
                   <button
-                    onClick={() => onEdit(material)}
-                    className="bg-yellow-400 px-3 py-1 rounded-lg"
+                    onClick={() => onEdit(m)}
+                    className="bg-yellow-400 px-3 py-1 rounded"
                   >
                     Edit
                   </button>
 
                   <button
-                    onClick={() => onDelete(material.id)}
-                    className="bg-red-500 text-white px-3 py-1 rounded-lg"
+                    onClick={() => onDelete(m.material_id)}
+                    className="bg-red-500 text-white px-3 py-1 rounded"
                   >
                     Delete
                   </button>

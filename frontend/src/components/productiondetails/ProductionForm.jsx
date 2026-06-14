@@ -1,0 +1,201 @@
+import { useEffect, useState } from "react";
+
+import { getShifts } from "../../api/shiftApi";
+import { getMaterials } from "../../api/materialApi";
+import { createProductionIn } from "../../api/productionApi";
+
+export default function ProductionForm({ setIsOpen, refresh }) {
+  const [shifts, setShifts] = useState([]);
+  const [materials, setMaterials] = useState([]);
+
+  const [formData, setFormData] = useState({
+    in_date: "",
+    shift_id: "",
+    operator_name: "",
+    remarks: "",
+  });
+
+  const [items, setItems] = useState([{ material_id: "", quantity: "" }]);
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const loadData = async () => {
+    const shiftRes = await getShifts();
+    const materialRes = await getMaterials();
+
+    setShifts(shiftRes.data);
+    setMaterials(materialRes.data);
+  };
+
+  const handleChange = (e) => {
+    setFormData({
+      ...formData,
+      [e.target.name]: e.target.value,
+    });
+  };
+
+  // ITEM HANDLERS
+  const handleItemChange = (index, field, value) => {
+    const newItems = [...items];
+    newItems[index][field] = value;
+    setItems(newItems);
+  };
+
+  const addItem = () => {
+    setItems([...items, { material_id: "", quantity: "" }]);
+  };
+
+  const removeItem = (index) => {
+    const newItems = items.filter((_, i) => i !== index);
+    setItems(newItems);
+  };
+
+  // SUBMIT
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+
+    try {
+      await createProductionIn({
+        ...formData,
+        items: items.map((i) => ({
+          material_id: Number(i.material_id),
+          quantity: Number(i.quantity),
+        })),
+      });
+
+      alert("Production Saved");
+
+      refresh();
+      setIsOpen(false);
+    } catch (err) {
+      console.log(err);
+      alert(err.response?.data?.message || "Error");
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/40 flex items-center justify-center">
+      <div className="bg-white p-6 rounded-xl w-full max-w-2xl">
+        <h2 className="text-2xl font-bold mb-4">Add Production In</h2>
+
+        <form onSubmit={handleSubmit} className="space-y-3">
+          {/* DATE */}
+          <input
+            type="date"
+            name="in_date"
+            value={formData.in_date}
+            onChange={handleChange}
+            className="w-full border p-2 rounded"
+          />
+
+          {/* SHIFT */}
+          <select
+            name="shift_id"
+            value={formData.shift_id}
+            onChange={handleChange}
+            className="w-full border p-2 rounded"
+          >
+            <option value="">Select Shift</option>
+            {shifts.map((s) => (
+              <option key={s.shift_id} value={s.shift_id}>
+                {s.shift_name}
+              </option>
+            ))}
+          </select>
+
+          {/* OPERATOR */}
+          <input
+            type="text"
+            name="operator_name"
+            placeholder="Operator Name"
+            value={formData.operator_name}
+            onChange={handleChange}
+            className="w-full border p-2 rounded"
+          />
+
+          {/* REMARKS */}
+          <input
+            type="text"
+            name="remarks"
+            placeholder="Remarks"
+            value={formData.remarks}
+            onChange={handleChange}
+            className="w-full border p-2 rounded"
+          />
+
+          {/* MATERIALS */}
+          <h3 className="font-bold mt-3">Materials</h3>
+
+          {items.map((item, index) => (
+            <div key={index} className="flex gap-2 mb-2">
+              {/* MATERIAL */}
+              <select
+                value={item.material_id}
+                onChange={(e) =>
+                  handleItemChange(index, "material_id", e.target.value)
+                }
+                className="border p-2 flex-1"
+              >
+                <option value="">Material</option>
+                {materials.map((m) => (
+                  <option key={m.material_id} value={m.material_id}>
+                    {m.material_name}
+                  </option>
+                ))}
+              </select>
+
+              {/* QTY */}
+              <input
+                type="number"
+                placeholder="Qty"
+                value={item.quantity}
+                onChange={(e) =>
+                  handleItemChange(index, "quantity", e.target.value)
+                }
+                className="border p-2 w-24"
+              />
+
+              {/* REMOVE */}
+              <button
+                type="button"
+                onClick={() => removeItem(index)}
+                className="bg-red-500 text-white px-3"
+              >
+                X
+              </button>
+            </div>
+          ))}
+
+          {/* ADD BUTTON */}
+          <button
+            type="button"
+            onClick={addItem}
+            className="bg-green-600 text-white px-3 py-1 rounded"
+          >
+            + Add Material
+          </button>
+
+          {/* BUTTONS */}
+          <div className="flex justify-end gap-3 mt-4">
+            <button
+              type="button"
+              onClick={() => setIsOpen(false)}
+              className="bg-gray-400 px-4 py-2 rounded"
+            >
+              Cancel
+            </button>
+
+            <button
+              type="submit"
+              className="bg-blue-900 text-white px-4 py-2 rounded"
+            >
+              Save
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

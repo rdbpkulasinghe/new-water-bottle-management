@@ -1,15 +1,31 @@
-import axios from "axios";
+import { api } from "./axios";
 
-const API = "http://localhost:5000/api/materials";
+// GET ALL MATERIALS
+export const getMaterials = () => {
+  return api.get("/materials");
+};
 
-// GET ALL
-export const fetchMaterials = () => axios.get(API);
+// CREATE MATERIAL
+export const createMaterial = (data) => {
+  return api.post("/materials", data);
+};
 
-// ADD
-export const createMaterial = (data) => axios.post(API, data);
+// UPDATE MATERIAL
+export const updateMaterial = (id, data) => {
+  return api.put(`/materials/${id}`, data);
+};
 
-// UPDATE
-export const updateMaterial = (id, data) => axios.put(`${API}/${id}`, data);
+// DELETE MATERIAL
+export const deleteMaterial = (id) => {
+  return api.delete(`/materials/${id}`);
+};
 
-// DELETE
-export const deleteMaterial = (id) => axios.delete(`${API}/${id}`);
+// GET TYPES
+export const getMaterialTypes = () => {
+  return api.get("/material-types");
+};
+
+// GET SIZES BY TYPE
+export const getSizesByType = (typeId) => {
+  return api.get(`/material-sizes/${typeId}`);
+};

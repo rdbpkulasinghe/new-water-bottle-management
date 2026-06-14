@@ -1,88 +1,55 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import MainLayout from "../layouts/MainLayout";
-import ProductionForm from "../components/productiondetails/production_inForm";
-import ProductionTable from "../components/productiondetails/production_inTable";
+
+import ProductionForm from "../components/productiondetails/ProductionForm";
+import ProductionTable from "../components/productiondetails/ProductionTable";
+
+import { getProductionIn, deleteProductionIn } from "../api/productionApi";
 
 export default function ProductionIn() {
-  const [materials, setMaterials] = useState([
-    {
-      id: 1,
-      date: "2025-07-25",
-      materialType: "Bottle",
-      bottleSize: "5L",
-      labelType: "Customer Label - 5L",
-      lidType: "Blue Lid",
-      handleType: "5L Handle",
-      inOut: "IN",
-      quantity: 1000,
-      price: 20,
-    },
-  ]);
-
+  const [productions, setProductions] = useState([]);
   const [isOpen, setIsOpen] = useState(false);
-  const [search, setSearch] = useState("");
-  const [editingMaterial, setEditingMaterial] = useState(null);
 
-  const filteredMaterials = materials.filter(
-    (material) =>
-      material.materialType.toLowerCase().includes(search.toLowerCase()) ||
-      material.bottleSize.toLowerCase().includes(search.toLowerCase()) ||
-      material.labelType.toLowerCase().includes(search.toLowerCase()) ||
-      material.lidType.toLowerCase().includes(search.toLowerCase()) ||
-      material.handleType.toLowerCase().includes(search.toLowerCase()),
-  );
-
-  const handleDelete = (id) => {
-    const updatedMaterials = materials.filter((material) => material.id !== id);
-    setMaterials(updatedMaterials);
+  const loadData = async () => {
+    try {
+      const res = await getProductionIn();
+      setProductions(res.data);
+    } catch (err) {
+      console.log(err);
+    }
   };
 
-  const handleEdit = (material) => {
-    setEditingMaterial(material);
-    setIsOpen(true);
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const handleDelete = async (id) => {
+    if (!window.confirm("Delete production?")) return;
+
+    try {
+      await deleteProductionIn(id);
+      loadData();
+    } catch (err) {
+      console.log(err);
+    }
   };
 
   return (
     <MainLayout>
-      <div className="flex flex-col md:flex-row justify-between md:items-center gap-4 mb-6">
-        <input
-          type="text"
-          placeholder="Search production..."
-          className="w-full md:w-80 border p-3 rounded-xl"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-
-        <h1 className="text-3xl font-bold">Production Details</h1>
+      <div className="flex justify-between mb-5">
+        <h1 className="text-3xl font-bold">Production In</h1>
 
         <button
-          onClick={() => {
-            setEditingMaterial(null);
-            setIsOpen(true);
-          }}
-          className="bg-blue-900 text-white px-5 py-3 rounded-xl"
+          onClick={() => setIsOpen(true)}
+          className="bg-blue-900 text-white px-4 py-2 rounded"
         >
           Add Production
         </button>
       </div>
 
-      {/* TABLE COMPONENT */}
-      <ProductionTable
-        filteredMaterials={filteredMaterials}
-        handleEdit={handleEdit}
-        handleDelete={handleDelete}
-      />
+      <ProductionTable productions={productions} handleDelete={handleDelete} />
 
-      {/* FORM MODAL */}
-      {isOpen && (
-        <ProductionForm
-          setIsOpen={setIsOpen}
-          materials={materials}
-          setMaterials={setMaterials}
-          editingMaterial={editingMaterial}
-          setEditingMaterial={setEditingMaterial}
-        />
-      )}
+      {isOpen && <ProductionForm setIsOpen={setIsOpen} refresh={loadData} />}
     </MainLayout>
   );
 }

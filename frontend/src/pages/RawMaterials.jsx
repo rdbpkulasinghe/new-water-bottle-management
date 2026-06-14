@@ -1,100 +1,68 @@
 import { useEffect, useState } from "react";
-import MainLayout from "../layouts/MainLayout";
-import MaterialForm from "../components/raw-materials/MaterialForm";
+import { getMaterials, deleteMaterial } from "../api/materialApi";
+
 import MaterialTable from "../components/raw-materials/MaterialTable";
+import MaterialForm from "../components/raw-materials/MaterialForm";
 
-import { fetchMaterials, deleteMaterial } from "../api/materialApi";
+import { getSuppliers } from "../api/supplierApi";
 
-export default function RawMaterials() {
+export default function RawMaterial() {
   const [materials, setMaterials] = useState([]);
+  const [suppliers, setSuppliers] = useState([]);
   const [isOpen, setIsOpen] = useState(false);
-  const [search, setSearch] = useState("");
   const [editingMaterial, setEditingMaterial] = useState(null);
 
-  // ======================
-  // LOAD DATA FROM BACKEND
-  // ======================
+  const loadMaterials = async () => {
+    const res = await getMaterials();
+    setMaterials(res.data);
+  };
+
+  const loadSuppliers = async () => {
+    const res = await getSuppliers();
+    setSuppliers(res.data);
+  };
+
   useEffect(() => {
     loadMaterials();
+    loadSuppliers();
   }, []);
 
-  const loadMaterials = async () => {
-    try {
-      const res = await fetchMaterials();
-      setMaterials(res.data);
-    } catch (error) {
-      console.log("Error loading materials:", error);
-    }
-  };
-
-  // ======================
-  // DELETE MATERIAL
-  // ======================
   const handleDelete = async (id) => {
-    try {
-      await deleteMaterial(id);
-      loadMaterials(); // refresh list
-    } catch (error) {
-      console.log("Delete error:", error);
-    }
+    await deleteMaterial(id);
+    loadMaterials();
   };
-
-  // ======================
-  // EDIT MATERIAL
-  // ======================
-  const handleEdit = (material) => {
-    setEditingMaterial(material);
-    setIsOpen(true);
-  };
-
-  // ======================
-  // FILTER SEARCH
-  // ======================
-  const filteredMaterials = materials.filter((material) =>
-    material.name.toLowerCase().includes(search.toLowerCase()),
-  );
 
   return (
-    <MainLayout>
-      {/* HEADER */}
-      <div className="flex justify-between items-center mb-6">
-        <input
-          type="text"
-          placeholder="Search materials..."
-          className="border p-3 rounded-xl w-full md:w-80"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+    <div className="p-6">
+      <div className="flex justify-between mb-4">
+        <h2 className="text-2xl font-bold">Raw Materials</h2>
 
         <button
-          onClick={() => {
-            setEditingMaterial(null);
-            setIsOpen(true);
-          }}
-          className="bg-blue-900 text-white px-5 py-3 rounded-xl ml-4"
+          onClick={() => setIsOpen(true)}
+          className="bg-blue-900 text-white px-4 py-2 rounded-xl"
         >
           Add Material
         </button>
       </div>
 
-      {/* TABLE COMPONENT */}
       <MaterialTable
-        materials={filteredMaterials}
-        onEdit={handleEdit}
+        materials={materials}
+        onEdit={(m) => {
+          setEditingMaterial(m);
+          setIsOpen(true);
+        }}
         onDelete={handleDelete}
       />
 
-      {/* FORM MODAL */}
       {isOpen && (
         <MaterialForm
           setIsOpen={setIsOpen}
-          materials={materials}
-          setMaterials={setMaterials}
           editingMaterial={editingMaterial}
           setEditingMaterial={setEditingMaterial}
           refresh={loadMaterials}
+          suppliers={suppliers}
         />
       )}
-    </MainLayout>
+    </div>
   );
 }
