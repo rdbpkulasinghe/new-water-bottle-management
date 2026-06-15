@@ -30,6 +30,8 @@ const customerRoutes = require("./routes/customerRoutes");
 const materialTypeRoutes = require("./routes/materialTypeRoutes");
 const materialSizeRoutes = require("./routes/materialSizeRoutes");
 const shiftRoutes = require("./routes/shiftRoutes");
+const rawMaterialStockRoutes = require("./routes/rawMaterialStockRoutes");
+const productionStatusRoutes = require("./routes/productionStatusRoutes");
 
 // Base route
 app.get("/", (req, res) => {
@@ -48,6 +50,8 @@ app.use("/api/customers", customerRoutes);
 app.use("/api/material-types", materialTypeRoutes);
 app.use("/api/material-sizes", materialSizeRoutes);
 app.use("/api/shifts", shiftRoutes);
+app.use("/api/raw-material-stock", rawMaterialStockRoutes);
+app.use("/api/production-status", productionStatusRoutes);
 
 // ERROR HANDLING
 

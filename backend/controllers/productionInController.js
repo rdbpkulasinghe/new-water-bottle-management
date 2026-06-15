@@ -209,9 +209,47 @@ const deleteProductionIn = async (req, res) => {
   }
 };
 
+// UPDATE STATUS (SIMPLE FIX)
+const STATUS_FLOW = {
+  PENDING: ["IN_PROGRESS", "CANCELLED"],
+  IN_PROGRESS: ["COMPLETED", "CANCELLED"],
+  COMPLETED: [],
+  CANCELLED: [],
+};
+
+const updateProductionStatus = async (req, res) => {
+  const { id } = req.params;
+  const { status } = req.body;
+
+  const [rows] = await db.query(
+    `SELECT status FROM production_in WHERE prod_in_id = ?`,
+    [id],
+  );
+
+  if (!rows.length) return res.status(404).json({ message: "Not found" });
+
+  const current = rows[0].status;
+
+  const allowed = STATUS_FLOW[current]?.includes(status);
+
+  if (!allowed) {
+    return res.status(400).json({
+      message: `Invalid transition: ${current} → ${status}`,
+    });
+  }
+
+  await db.query(`UPDATE production_in SET status = ? WHERE prod_in_id = ?`, [
+    status,
+    id,
+  ]);
+
+  res.json({ success: true });
+};
+
 module.exports = {
   getProductionIn,
   getProductionInById,
   createProductionIn,
   deleteProductionIn,
+  updateProductionStatus,
 };
