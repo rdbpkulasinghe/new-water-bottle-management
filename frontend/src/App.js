@@ -8,6 +8,7 @@ import FinishedGoods from "./pages/FinishedGoods";
 import Distribution from "./pages/Distribution";
 import Reports from "./pages/Reports";
 import RawMaterialIn from "./pages/RawMaterialIn";
+import RawMaterialStock from "./pages/RawMaterialStock";
 
 function App() {
   return (
@@ -21,6 +22,7 @@ function App() {
         <Route path="/distribution" element={<Distribution />} />
         <Route path="/reports" element={<Reports />} />
         <Route path="/raw-material-in" element={<RawMaterialIn />} />
+        <Route path="/raw-material-stock" element={<RawMaterialStock />} />
       </Routes>
     </BrowserRouter>
   );

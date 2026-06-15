@@ -5,6 +5,7 @@ import {
   PackageCheck,
   Truck,
   FileText,
+  icons,
 } from "lucide-react";
 
 import { Link, useLocation } from "react-router-dom";
@@ -27,6 +28,11 @@ export default function Sidebar() {
       name: "Raw Materials IN",
       path: "/raw-material-in",
       icon: <Boxes size={20} />,
+    },
+    {
+      name: "Raw Material Stock",
+      path: "/raw-material-stock",
+      icon: <PackageCheck size={20} />,
     },
     {
       name: "Production IN",
