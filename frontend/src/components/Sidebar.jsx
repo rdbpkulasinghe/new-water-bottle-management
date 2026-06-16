@@ -20,6 +20,11 @@ export default function Sidebar() {
       icon: <LayoutDashboard size={20} />,
     },
     {
+      name: "Suppliers",
+      path: "/suppliers",
+      icon: <Truck size={20} />,
+    },
+    {
       name: "Raw Materials",
       path: "/raw-materials",
       icon: <Boxes size={20} />,

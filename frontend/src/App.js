@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 
 import Dashboard from "./pages/Dashboard";
+import Suppliers from "./pages/Suppliers";
 import RawMaterials from "./pages/RawMaterials";
 import ProductionIn from "./pages/ProductionIn";
 import ProductionOut from "./pages/ProductionOut";
@@ -15,6 +16,7 @@ function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Dashboard />} />
+        <Route path="/suppliers" element={<Suppliers />} />
         <Route path="/raw-materials" element={<RawMaterials />} />
         <Route path="/production_In" element={<ProductionIn />} />
         <Route path="/production_Out" element={<ProductionOut />} />
