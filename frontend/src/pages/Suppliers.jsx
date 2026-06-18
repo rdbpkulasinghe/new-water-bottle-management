@@ -3,6 +3,7 @@ import { getSuppliers, deleteSupplier } from "../api/supplierApi";
 
 import SupplierTable from "../components/Suppliers/SupplierTable";
 import SupplierForm from "../components/Suppliers/SupplierForm";
+import MainLayout from "../layouts/MainLayout";
 
 export default function Suppliers() {
   const [suppliers, setSuppliers] = useState([]);
@@ -32,38 +33,40 @@ export default function Suppliers() {
   };
 
   return (
-    <div className="p-6">
-      <div className="flex justify-between mb-4">
-        <h2 className="text-2xl font-bold">Suppliers</h2>
+    <MainLayout>
+      <div className="p-6">
+        <div className="flex justify-between mb-4">
+          <h2 className="text-2xl font-bold">Suppliers</h2>
 
-        <button
-          onClick={() => {
-            setEditingSupplier(null);
+          <button
+            onClick={() => {
+              setEditingSupplier(null);
+              setIsOpen(true);
+            }}
+            className="bg-blue-900 text-white px-4 py-2 rounded-xl"
+          >
+            Add Supplier
+          </button>
+        </div>
+
+        <SupplierTable
+          suppliers={suppliers}
+          onEdit={(supplier) => {
+            setEditingSupplier(supplier);
             setIsOpen(true);
           }}
-          className="bg-blue-900 text-white px-4 py-2 rounded-xl"
-        >
-          Add Supplier
-        </button>
-      </div>
-
-      <SupplierTable
-        suppliers={suppliers}
-        onEdit={(supplier) => {
-          setEditingSupplier(supplier);
-          setIsOpen(true);
-        }}
-        onDelete={handleDelete}
-      />
-
-      {isOpen && (
-        <SupplierForm
-          setIsOpen={setIsOpen}
-          editingSupplier={editingSupplier}
-          setEditingSupplier={setEditingSupplier}
-          refresh={loadSuppliers}
+          onDelete={handleDelete}
         />
-      )}
-    </div>
+
+        {isOpen && (
+          <SupplierForm
+            setIsOpen={setIsOpen}
+            editingSupplier={editingSupplier}
+            setEditingSupplier={setEditingSupplier}
+            refresh={loadSuppliers}
+          />
+        )}
+      </div>
+    </MainLayout>
   );
 }
