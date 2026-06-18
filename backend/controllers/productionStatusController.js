@@ -1,85 +1,79 @@
 const db = require("../config/db");
 
-// START
-const startProduction = async (req, res) => {
+const updateProductionStatus = async (req, res) => {
   const { id } = req.params;
+  const { status } = req.body;
+
+  const connection = await db.getConnection();
 
   try {
-    const [rows] = await db.query(
-      "SELECT * FROM production_in WHERE prod_in_id = ?",
-      [id],
+    await connection.beginTransaction();
+
+    const [rows] = await connection.query(
+      `SELECT status FROM production_in WHERE prod_in_id = ?`,
+      [id]
     );
 
-    if (!rows.length) return res.status(404).json({ message: "Not found" });
+    if (!rows.length) {
+      await connection.rollback();
+      return res.status(404).json({ message: "Not found" });
+    }
 
-    if (rows[0].status !== "PENDING")
-      return res.status(400).json({ message: "Only PENDING allowed" });
+    const current = rows[0].status;
 
-    await db.query(
-      `UPDATE production_in
-       SET status='IN_PROGRESS',
-           started_at = NOW()
-       WHERE prod_in_id=?`,
-      [id],
+    const STATUS_FLOW = {
+      PENDING: ["IN_PROGRESS", "CANCELLED"],
+      IN_PROGRESS: ["COMPLETED", "CANCELLED"],
+      COMPLETED: [],
+      CANCELLED: [],
+    };
+
+    const allowed = STATUS_FLOW[current]?.includes(status);
+
+    if (!allowed) {
+      await connection.rollback();
+      return res.status(400).json({
+        message: `Invalid transition: ${current} → ${status}`,
+      });
+    }
+
+    // 1. UPDATE STATUS
+    await connection.query(
+      `UPDATE production_in SET status = ? WHERE prod_in_id = ?`,
+      [status, id]
     );
 
-    res.json({ success: true });
-  } catch (err) {
-    res.status(500).json({ message: err.message });
-  }
-};
+    // 2. COMPLETED → CREATE production_out ONLY
+    if (status === "COMPLETED") {
+      await connection.query(
+        `INSERT INTO production_out
+         (prod_in_id, out_date, shift, remarks, created_at)
+         SELECT prod_in_id, NOW(), shift_id, remarks, NOW()
+         FROM production_in
+         WHERE prod_in_id = ?`,
+        [id]
+      );
+    }
 
-// COMPLETE
-const completeProduction = async (req, res) => {
-  const { id } = req.params;
+    await connection.commit();
 
-  try {
-    const [rows] = await db.query(
-      "SELECT * FROM production_in WHERE prod_in_id = ?",
-      [id],
-    );
+    res.json({
+      success: true,
+      message: "Status updated successfully",
+    });
+  } catch (error) {
+    await connection.rollback();
+    console.log(error);
 
-    if (!rows.length) return res.status(404).json({ message: "Not found" });
-
-    if (rows[0].status !== "IN_PROGRESS")
-      return res.status(400).json({ message: "Must be IN_PROGRESS" });
-
-    await db.query(
-      `UPDATE production_in
-       SET status='COMPLETED',
-           completed_at = NOW(),
-           duration_minutes = TIMESTAMPDIFF(MINUTE, started_at, NOW())
-       WHERE prod_in_id=?`,
-      [id],
-    );
-
-    res.json({ success: true });
-  } catch (err) {
-    res.status(500).json({ message: err.message });
-  }
-};
-
-// CANCEL
-const cancelProduction = async (req, res) => {
-  const { id } = req.params;
-
-  try {
-    await db.query(
-      `UPDATE production_in
-       SET status='CANCELLED',
-           cancelled_at = NOW()
-       WHERE prod_in_id=?`,
-      [id],
-    );
-
-    res.json({ success: true });
-  } catch (err) {
-    res.status(500).json({ message: err.message });
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  } finally {
+    connection.release();
   }
 };
 
 module.exports = {
-  startProduction,
-  completeProduction,
-  cancelProduction,
+  updateProductionStatus,
 };

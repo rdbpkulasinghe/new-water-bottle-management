@@ -2,13 +2,10 @@ const express = require("express");
 const router = express.Router();
 
 const {
-  startProduction,
-  completeProduction,
-  cancelProduction,
+  updateProductionStatus,
 } = require("../controllers/productionStatusController");
 
-router.put("/:id/start", startProduction);
-router.put("/:id/complete", completeProduction);
-router.put("/:id/cancel", cancelProduction);
+// ✅ ONLY ONE CLEAN ROUTE
+router.put("/status/:id", updateProductionStatus);
 
 module.exports = router;
