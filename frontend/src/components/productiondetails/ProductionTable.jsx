@@ -18,6 +18,41 @@ export default function ProductionTable({
     }
   };
 
+  const getNextStatus = (status) => {
+    switch (status) {
+      case "PENDING":
+        return "IN_PROGRESS";
+      case "IN_PROGRESS":
+        return "COMPLETED";
+      default:
+        return status;
+    }
+  };
+
+  const handleStatusClick = (p) => {
+    if (p.status === "COMPLETED" || p.status === "CANCELLED") return;
+
+    const nextStatus = getNextStatus(p.status);
+
+    const confirmed = window.confirm(
+      `Change status from ${p.status} to ${nextStatus}?`
+    );
+
+    if (confirmed) {
+      handleStatusChange(p.prod_in_id, nextStatus);
+    }
+  };
+
+  const confirmDelete = (id) => {
+    const confirmed = window.confirm(
+      "Are you sure you want to delete this production?"
+    );
+
+    if (confirmed) {
+      handleDelete(id);
+    }
+  };
+
   return (
     <div className="bg-white p-5 rounded-xl shadow overflow-x-auto">
       <table className="w-full border-collapse">
@@ -53,37 +88,30 @@ export default function ProductionTable({
 
                 <td className="p-3">{p.remarks}</td>
 
-                {/* STATUS */}
+                {/* STATUS BUTTON */}
                 <td className="p-3">
-                  <div className="flex flex-col gap-2">
-                    <span
-                      className={`text-white px-2 py-1 rounded text-sm w-fit ${statusColor(
-                        p.status,
-                      )}`}
-                    >
-                      {p.status}
-                    </span>
-
-                    <select
-                      value={p.status}
-                      onChange={(e) =>
-                        handleStatusChange(p.prod_in_id, e.target.value)
-                      }
-                      className="border p-1 rounded text-sm"
-                    >
-                      <option value="PENDING">PENDING</option>
-                      <option value="IN_PROGRESS">IN_PROGRESS</option>
-                      <option value="COMPLETED">COMPLETED</option>
-                      <option value="CANCELLED">CANCELLED</option>
-                    </select>
-                  </div>
+                  <button
+                    onClick={() => handleStatusClick(p)}
+                    disabled={
+                      p.status === "COMPLETED" || p.status === "CANCELLED"
+                    }
+                    className={`text-white px-3 py-1 rounded text-sm ${statusColor(
+                      p.status
+                    )} ${
+                      p.status === "COMPLETED" || p.status === "CANCELLED"
+                        ? "opacity-60 cursor-not-allowed"
+                        : "cursor-pointer hover:opacity-80"
+                    }`}
+                  >
+                    {p.status}
+                  </button>
                 </td>
 
                 {/* ACTION */}
                 <td className="p-3">
                   <button
-                    onClick={() => handleDelete(p.prod_in_id)}
-                    className="bg-red-500 text-white px-3 py-1 rounded"
+                    onClick={() => confirmDelete(p.prod_in_id)}
+                    className="bg-red-600 text-white px-3 py-1 rounded"
                   >
                     Delete
                   </button>

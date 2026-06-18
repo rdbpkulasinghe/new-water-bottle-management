@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-
+import { getUsers } from "../../api/userApi";
 import { getShifts } from "../../api/shiftApi";
 import { getMaterials } from "../../api/materialApi";
 import { createProductionIn } from "../../api/productionApi";
@@ -7,26 +7,35 @@ import { createProductionIn } from "../../api/productionApi";
 export default function ProductionForm({ setIsOpen, refresh }) {
   const [shifts, setShifts] = useState([]);
   const [materials, setMaterials] = useState([]);
+  const [users, setUsers] = useState([]);
 
   const [formData, setFormData] = useState({
     in_date: "",
     shift_id: "",
-    operator_name: "",
+    operator_id: "",
     remarks: "",
   });
 
-  const [items, setItems] = useState([{ material_id: "", quantity: "" }]);
+  const [items, setItems] = useState([
+    { material_id: "", quantity: "" },
+  ]);
 
   useEffect(() => {
     loadData();
   }, []);
 
   const loadData = async () => {
-    const shiftRes = await getShifts();
-    const materialRes = await getMaterials();
+    try {
+      const shiftRes = await getShifts();
+      const materialRes = await getMaterials();
+      const userRes = await getUsers();
 
-    setShifts(shiftRes.data);
-    setMaterials(materialRes.data);
+      setShifts(shiftRes.data);
+      setMaterials(materialRes.data);
+      setUsers(userRes.data);
+    } catch (err) {
+      console.log("Load error:", err);
+    }
   };
 
   const handleChange = (e) => {
@@ -36,7 +45,6 @@ export default function ProductionForm({ setIsOpen, refresh }) {
     });
   };
 
-  // ITEM HANDLERS
   const handleItemChange = (index, field, value) => {
     const newItems = [...items];
     newItems[index][field] = value;
@@ -48,17 +56,17 @@ export default function ProductionForm({ setIsOpen, refresh }) {
   };
 
   const removeItem = (index) => {
-    const newItems = items.filter((_, i) => i !== index);
-    setItems(newItems);
+    setItems(items.filter((_, i) => i !== index));
   };
 
-  // SUBMIT
   const handleSubmit = async (e) => {
     e.preventDefault();
 
     try {
       await createProductionIn({
         ...formData,
+        shift_id: Number(formData.shift_id),
+        operator_id: Number(formData.operator_id),
         items: items.map((i) => ({
           material_id: Number(i.material_id),
           quantity: Number(i.quantity),
@@ -81,6 +89,7 @@ export default function ProductionForm({ setIsOpen, refresh }) {
         <h2 className="text-2xl font-bold mb-4">Add Production In</h2>
 
         <form onSubmit={handleSubmit} className="space-y-3">
+
           {/* DATE */}
           <input
             type="date"
@@ -105,15 +114,20 @@ export default function ProductionForm({ setIsOpen, refresh }) {
             ))}
           </select>
 
-          {/* OPERATOR */}
-          <input
-            type="text"
-            name="operator_name"
-            placeholder="Operator Name"
-            value={formData.operator_name}
+          {/* OPERATOR (FIXED) */}
+          <select
+            name="operator_id"
+            value={formData.operator_id}
             onChange={handleChange}
             className="w-full border p-2 rounded"
-          />
+          >
+            <option value="">Select Operator</option>
+            {users.map((u) => (
+              <option key={u.user_id} value={u.user_id}>
+                {u.username}
+              </option>
+            ))}
+          </select>
 
           {/* REMARKS */}
           <input
@@ -130,6 +144,7 @@ export default function ProductionForm({ setIsOpen, refresh }) {
 
           {items.map((item, index) => (
             <div key={index} className="flex gap-2 mb-2">
+
               {/* MATERIAL */}
               <select
                 value={item.material_id}
@@ -179,6 +194,7 @@ export default function ProductionForm({ setIsOpen, refresh }) {
 
           {/* BUTTONS */}
           <div className="flex justify-end gap-3 mt-4">
+
             <button
               type="button"
               onClick={() => setIsOpen(false)}
@@ -193,7 +209,9 @@ export default function ProductionForm({ setIsOpen, refresh }) {
             >
               Save
             </button>
+
           </div>
+
         </form>
       </div>
     </div>

@@ -7,9 +7,8 @@ import ProductionTable from "../components/productiondetails/ProductionTable";
 import {
   getProductionIn,
   deleteProductionIn,
-  startProduction,
-  completeProduction,
-  cancelProduction,
+  updateProductionStatus,
+
 } from "../api/productionApi";
 
 export default function ProductionIn() {
@@ -30,25 +29,10 @@ export default function ProductionIn() {
     loadData();
   };
 
-  const handleStatusChange = async (id, status) => {
-    const allowed = ["IN_PROGRESS", "COMPLETED", "CANCELLED"];
-
-    if (!allowed.includes(status)) return;
-
-    switch (status) {
-      case "IN_PROGRESS":
-        await startProduction(id);
-        break;
-      case "COMPLETED":
-        await completeProduction(id);
-        break;
-      case "CANCELLED":
-        await cancelProduction(id);
-        break;
-    }
-
-    loadData();
-  };
+ const handleStatusChange = async (id, status) => {
+  await updateProductionStatus(id, status);
+  loadData();
+};
 
   return (
     <MainLayout>

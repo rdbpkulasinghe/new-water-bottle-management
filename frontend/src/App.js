@@ -10,7 +10,7 @@ import Distribution from "./pages/Distribution";
 import Reports from "./pages/Reports";
 import RawMaterialIn from "./pages/RawMaterialIn";
 import RawMaterialStock from "./pages/RawMaterialStock";
-
+import User from "./pages/user";
 function App() {
   return (
     <BrowserRouter>
@@ -23,6 +23,7 @@ function App() {
         <Route path="/finished-goods" element={<FinishedGoods />} />
         <Route path="/distribution" element={<Distribution />} />
         <Route path="/reports" element={<Reports />} />
+        <Route path="/users" element={<User />} />
         <Route path="/raw-material-in" element={<RawMaterialIn />} />
         <Route path="/raw-material-stock" element={<RawMaterialStock />} />
       </Routes>
