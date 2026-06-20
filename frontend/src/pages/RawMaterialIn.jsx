@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 import { getMaterials } from "../api/materialApi";
 import MainLayout from "../layouts/MainLayout";
+import { getSuppliers } from "../api/supplierApi";
 
 import {
   getRawMaterialIns,
@@ -11,9 +12,11 @@ import {
 export default function RawMaterialIn() {
   const [materials, setMaterials] = useState([]);
   const [records, setRecords] = useState([]);
+  const [suppliers, setSuppliers] = useState([]);
 
   const [formData, setFormData] = useState({
     material_id: "",
+    supplier_id: "",
     in_date: "",
     quantity: "",
     unit_price: "",
@@ -24,6 +27,15 @@ export default function RawMaterialIn() {
     try {
       const res = await getMaterials();
       setMaterials(res.data);
+    } catch (error) {
+      console.log(error);
+    }
+  };
+
+  const loadSuppliers = async () => {
+    try {
+      const res = await getSuppliers();
+      setSuppliers(res.data);
     } catch (error) {
       console.log(error);
     }
@@ -40,6 +52,7 @@ export default function RawMaterialIn() {
 
   useEffect(() => {
     loadMaterials();
+    loadSuppliers();
     loadRecords();
   }, []);
 
@@ -138,6 +151,21 @@ export default function RawMaterialIn() {
               className="border p-3 rounded"
               required
             />
+            <select
+              name="supplier_id"
+              value={formData.supplier_id}
+              onChange={handleChange}
+              className="border p-3 rounded"
+              required
+            >
+              <option value="">Select Supplier</option>
+
+              {suppliers.map((supplier) => (
+                <option key={supplier.supplier_id} value={supplier.supplier_id}>
+                  {supplier.supplier_name}
+                </option>
+              ))}
+            </select>
           </div>
 
           <button
@@ -158,6 +186,8 @@ export default function RawMaterialIn() {
                 <th className="p-3 text-left">Unit Price</th>
                 <th className="p-3 text-left">Total</th>
                 <th className="p-3 text-left">Invoice No</th>
+                <th className="p-3 text-left">Supplier</th>
+
               </tr>
             </thead>
 
@@ -176,6 +206,8 @@ export default function RawMaterialIn() {
                     <td className="p-3">{r.total_price}</td>
 
                     <td className="p-3">{r.invoice_no}</td>
+                    
+                    <td className="p-3">{r.supplier_name}</td>
                   </tr>
                 ))
               ) : (
