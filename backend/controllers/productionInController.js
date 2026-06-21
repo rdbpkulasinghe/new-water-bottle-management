@@ -7,9 +7,11 @@ const getProductionIn = async (req, res) => {
         pi.*,
         s.shift_name,
         s.start_time,
-        s.end_time
+        s.end_time,
+        u.username AS operator_name
       FROM production_in pi
       LEFT JOIN shift s ON pi.shift_id = s.shift_id
+      LEFT JOIN users u ON pi.operator_id = u.user_id
       WHERE pi.is_active = 1
       ORDER BY pi.prod_in_id DESC
     `);
@@ -76,14 +78,14 @@ const createProductionIn = async (req, res) => {
   try {
     await connection.beginTransaction();
 
-    const { in_date, shift_id, operator_name, remarks, items } = req.body;
+    const { in_date, shift_id, operator_id, remarks, items } = req.body;
 
     // 1. Insert production header
     const [result] = await connection.query(
       `INSERT INTO production_in
-      (in_date, shift_id, operator_name, remarks)
+      (in_date, shift_id, operator_id, remarks)
       VALUES (?, ?, ?, ?)`,
-      [in_date, shift_id, operator_name, remarks],
+      [in_date, shift_id, operator_id, remarks],
     );
 
     const prod_in_id = result.insertId;

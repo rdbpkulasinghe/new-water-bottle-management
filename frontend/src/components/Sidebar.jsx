@@ -5,7 +5,6 @@ import {
   PackageCheck,
   Truck,
   FileText,
-  icons,
 } from "lucide-react";
 
 import { Link, useLocation } from "react-router-dom";
@@ -57,6 +56,11 @@ export default function Sidebar() {
     {
       name: "Distribution",
       path: "/distribution",
+      icon: <Truck size={20} />,
+    },
+    {
+      name: "Users",
+      path: "/users",
       icon: <Truck size={20} />,
     },
     {

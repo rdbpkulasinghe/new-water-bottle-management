@@ -1,0 +1,165 @@
+const db = require("../config/db");
+
+// GET ALL USERS
+const getUsers = async (req, res) => {
+  try {
+    const [rows] = await db.query(
+      "SELECT user_id, username, email, role, is_active, created_at FROM users ORDER BY user_id DESC"
+    );
+
+    res.status(200).json(rows);
+  } catch (error) {
+    console.log(error);
+    res.status(500).json({
+      success: false,
+      message: "Failed to fetch users",
+    });
+  }
+};
+
+// GET SINGLE USER
+const getUserById = async (req, res) => {
+  try {
+    const [rows] = await db.query(
+      "SELECT user_id, username, email, role, is_active, created_at FROM users WHERE user_id = ?",
+      [req.params.id]
+    );
+
+    if (rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found",
+      });
+    }
+
+    res.status(200).json(rows[0]);
+  } catch (error) {
+    console.log(error);
+    res.status(500).json({
+      success: false,
+      message: "Failed to fetch user",
+    });
+  }
+};
+
+// CREATE USER
+const createUsers = async (req, res) => {
+  try {
+    const { username, email, password, role } = req.body;
+
+    const [result] = await db.query(
+      `INSERT INTO users (username, email, password, role)
+       VALUES (?, ?, ?, ?)`,
+      [username, email, password, role || "user"]
+    );
+
+    res.status(201).json({
+      success: true,
+      message: "User created successfully",
+      user_id: result.insertId,
+    });
+  } catch (error) {
+    console.log(error);
+    res.status(500).json({
+      success: false,
+      message: "Failed to create user",
+    });
+  }
+};
+
+// UPDATE USER
+const updateUsers = async (req, res) => {
+  try {
+    const { username, email, password, role, is_active } = req.body;
+
+    const [result] = await db.query(
+      `UPDATE users
+       SET username=?, email=?, password=?, role=?, is_active=?
+       WHERE user_id=?`,
+      [username, email, password, role, is_active, req.params.id]
+    );
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found",
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "User updated successfully",
+    });
+  } catch (error) {
+    console.log(error);
+    res.status(500).json({
+      success: false,
+      message: "Failed to update user",
+    });
+  }
+};
+
+// DELETE USER (soft delete like supplier)
+const deleteUsers = async (req, res) => {
+  try {
+    const [result] = await db.query(
+      "UPDATE users SET is_active = 0 WHERE user_id = ?",
+      [req.params.id]
+    );
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found",
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "User deleted successfully",
+    });
+  } catch (error) {
+    console.log(error);
+    res.status(500).json({
+      success: false,
+      message: "Failed to delete user",
+    });
+  }
+};
+
+// RESTORE USER
+const restoreUsers = async (req, res) => {
+  try {
+    const [result] = await db.query(
+      "UPDATE users SET is_active = 1 WHERE user_id = ?",
+      [req.params.id]
+    );
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found",
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "User restored successfully",
+    });
+  } catch (error) {
+    console.log(error);
+    res.status(500).json({
+      success: false,
+      message: "Failed to restore user",
+    });
+  }
+};
+
+module.exports = {
+  getUsers,
+  getUserById,
+  createUsers,
+  updateUsers,
+  deleteUsers,
+  restoreUsers,
+};
