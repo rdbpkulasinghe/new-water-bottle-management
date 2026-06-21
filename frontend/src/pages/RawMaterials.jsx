@@ -3,6 +3,7 @@ import { getMaterials, deleteMaterial } from "../api/materialApi";
 
 import MaterialTable from "../components/raw-materials/MaterialTable";
 import MaterialForm from "../components/raw-materials/MaterialForm";
+import MainLayout from "../layouts/MainLayout";
 
 import { getSuppliers } from "../api/supplierApi";
 
@@ -33,36 +34,38 @@ export default function RawMaterial() {
   };
 
   return (
-    <div className="p-6">
-      <div className="flex justify-between mb-4">
-        <h2 className="text-2xl font-bold">Raw Materials</h2>
+    <MainLayout>
+      <div className="p-6">
+        <div className="flex justify-between mb-4">
+          <h2 className="text-2xl font-bold">Raw Materials</h2>
 
-        <button
-          onClick={() => setIsOpen(true)}
-          className="bg-blue-900 text-white px-4 py-2 rounded-xl"
-        >
-          Add Material
-        </button>
-      </div>
+          <button
+            onClick={() => setIsOpen(true)}
+            className="bg-blue-900 text-white px-4 py-2 rounded-xl"
+          >
+            Add Material
+          </button>
+        </div>
 
-      <MaterialTable
-        materials={materials}
-        onEdit={(m) => {
-          setEditingMaterial(m);
-          setIsOpen(true);
-        }}
-        onDelete={handleDelete}
-      />
-
-      {isOpen && (
-        <MaterialForm
-          setIsOpen={setIsOpen}
-          editingMaterial={editingMaterial}
-          setEditingMaterial={setEditingMaterial}
-          refresh={loadMaterials}
-          suppliers={suppliers}
+        <MaterialTable
+          materials={materials}
+          onEdit={(m) => {
+            setEditingMaterial(m);
+            setIsOpen(true);
+          }}
+          onDelete={handleDelete}
         />
-      )}
-    </div>
+
+        {isOpen && (
+          <MaterialForm
+            setIsOpen={setIsOpen}
+            editingMaterial={editingMaterial}
+            setEditingMaterial={setEditingMaterial}
+            refresh={loadMaterials}
+            suppliers={suppliers}
+          />
+        )}
+      </div>
+    </MainLayout>
   );
 }

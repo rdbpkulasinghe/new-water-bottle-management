@@ -3,49 +3,49 @@ export default function ProductionTable({
   handleDelete,
   handleStatusChange,
 }) {
-  const statusColor = (status) => {
-    switch (status) {
-      case "PENDING":
-        return "bg-yellow-500";
-      case "IN_PROGRESS":
-        return "bg-blue-500";
-      case "COMPLETED":
-        return "bg-green-600";
-      case "CANCELLED":
-        return "bg-red-500";
-      default:
-        return "bg-gray-400";
-    }
-  };
+  // const statusColor = (status) => {
+  //   switch (status) {
+  //     case "PENDING":
+  //       return "bg-yellow-500";
+  //     case "IN_PROGRESS":
+  //       return "bg-blue-500";
+  //     case "COMPLETED":
+  //       return "bg-green-600";
+  //     case "CANCELLED":
+  //       return "bg-red-500";
+  //     default:
+  //       return "bg-gray-400";
+  //   }
+  // };
 
-  const getNextStatus = (status) => {
-    switch (status) {
-      case "PENDING":
-        return "IN_PROGRESS";
-      case "IN_PROGRESS":
-        return "COMPLETED";
-      default:
-        return status;
-    }
-  };
+  // const getNextStatus = (status) => {
+  //   switch (status) {
+  //     case "PENDING":
+  //       return "IN_PROGRESS";
+  //     case "IN_PROGRESS":
+  //       return "COMPLETED";
+  //     default:
+  //       return status;
+  //   }
+  // };
 
-  const handleStatusClick = (p) => {
-    if (p.status === "COMPLETED" || p.status === "CANCELLED") return;
+  // const handleStatusClick = (p) => {
+  //   if (p.status === "COMPLETED" || p.status === "CANCELLED") return;
 
-    const nextStatus = getNextStatus(p.status);
+  //   const nextStatus = getNextStatus(p.status);
 
-    const confirmed = window.confirm(
-      `Change status from ${p.status} to ${nextStatus}?`
-    );
+  //   const confirmed = window.confirm(
+  //     `Change status from ${p.status} to ${nextStatus}?`
+  //   );
 
-    if (confirmed) {
-      handleStatusChange(p.prod_in_id, nextStatus);
-    }
-  };
+  //   if (confirmed) {
+  //     handleStatusChange(p.prod_in_id, nextStatus);
+  //   }
+  // };
 
   const confirmDelete = (id) => {
     const confirmed = window.confirm(
-      "Are you sure you want to delete this production?"
+      "Are you sure you want to delete this production?",
     );
 
     if (confirmed) {
@@ -63,7 +63,8 @@ export default function ProductionTable({
             <th className="p-3">Shift</th>
             <th className="p-3">Operator</th>
             <th className="p-3">Remarks</th>
-            <th className="p-3">Status</th>
+            <th className="p-3">Materials</th>
+            {/* <th className="p-3">Status</th> */}
             <th className="p-3">Action</th>
           </tr>
         </thead>
@@ -79,16 +80,26 @@ export default function ProductionTable({
             productions.map((p) => (
               <tr key={p.prod_in_id} className="border-b">
                 <td className="p-3">{p.prod_in_id}</td>
-
                 <td className="p-3">{p.in_date?.split("T")[0]}</td>
-
                 <td className="p-3">{p.shift_name}</td>
-
                 <td className="p-3">{p.operator_name}</td>
-
                 <td className="p-3">{p.remarks}</td>
+                <td className="p-3">
+                  {p.items?.length > 0 ? (
+                    <div className="space-y-1">
+                      {p.items.map((item, index) => (
+                        <div key={index} className="text-sm">
+                          {item.material_name} - {item.quantity}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <span className="text-gray-400 text-sm">No items</span>
+                  )}
+                </td>
 
-                {/* STATUS BUTTON */}
+                {/* STATUS COLUMN COMMENTED */}
+                {/* 
                 <td className="p-3">
                   <button
                     onClick={() => handleStatusClick(p)}
@@ -106,8 +117,8 @@ export default function ProductionTable({
                     {p.status}
                   </button>
                 </td>
+                */}
 
-                {/* ACTION */}
                 <td className="p-3">
                   <button
                     onClick={() => confirmDelete(p.prod_in_id)}

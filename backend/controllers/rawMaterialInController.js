@@ -8,12 +8,13 @@ const getRawMaterialIn = async (req, res) => {
         rmi.*,
         rm.material_name,
         mt.material_type_name,
-        ms.size_name
+        ms.size_name,
+        s.supplier_name
       FROM raw_material_in rmi
       LEFT JOIN raw_material rm ON rmi.material_id = rm.material_id
       LEFT JOIN material_type mt ON rm.material_type_id = mt.material_type_id
       LEFT JOIN material_size ms ON rm.material_size_id = ms.material_size_id
-      WHERE rmi.is_active = 1
+      LEFT JOIN supplier s ON rmi.supplier_id = s.supplier_id
       ORDER BY rmi.raw_in_id DESC
     `);
 
@@ -28,26 +29,41 @@ const getRawMaterialIn = async (req, res) => {
   }
 };
 
-// CREATE RAW MATERIAL IN + AUTO STOCK UPDATE
+// CREATE RAW MATERIAL IN + STOCK UPDATE
 const createRawMaterialIn = async (req, res) => {
   const connection = await db.getConnection();
 
   try {
     await connection.beginTransaction();
 
-    const { material_id, in_date, quantity, unit_price } = req.body;
+    const {
+      material_id,
+      supplier_id,
+      in_date,
+      quantity,
+      unit_price,
+      invoice_no,
+    } = req.body;
 
-    const total_price = quantity * unit_price;
+    const total_price = Number(quantity) * Number(unit_price);
 
-    // 1. Insert IN record
+    // 1. INSERT
     const [result] = await connection.query(
       `INSERT INTO raw_material_in
-      (material_id, in_date, quantity, unit_price, total_price, is_active)
-      VALUES (?, ?, ?, ?, ?, 1)`,
-      [material_id, in_date, quantity, unit_price, total_price],
+        (material_id, supplier_id, in_date, quantity, unit_price, total_price, invoice_no)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [
+        material_id,
+        supplier_id,
+        in_date,
+        quantity,
+        unit_price,
+        total_price,
+        invoice_no,
+      ],
     );
 
-    // 2. Update stock
+    // 2. STOCK UPDATE
     const [stock] = await connection.query(
       `SELECT * FROM raw_material_stock WHERE material_id = ?`,
       [material_id],
@@ -56,8 +72,8 @@ const createRawMaterialIn = async (req, res) => {
     if (stock.length === 0) {
       await connection.query(
         `INSERT INTO raw_material_stock
-        (material_id, total_in_qty, total_issue_qty, current_balance)
-        VALUES (?, ?, 0, ?)`,
+          (material_id, total_in_qty, total_issue_qty, current_balance)
+         VALUES (?, ?, 0, ?)`,
         [material_id, quantity, quantity],
       );
     } else {
@@ -91,7 +107,7 @@ const createRawMaterialIn = async (req, res) => {
   }
 };
 
-// DELETE RAW MATERIAL IN + STOCK ADJUST
+// DELETE RAW MATERIAL IN (REAL DELETE)
 const deleteRawMaterialIn = async (req, res) => {
   const connection = await db.getConnection();
 
@@ -115,13 +131,12 @@ const deleteRawMaterialIn = async (req, res) => {
 
     const record = rows[0];
 
-    // soft delete
-    await connection.query(
-      `UPDATE raw_material_in SET is_active = 0 WHERE raw_in_id = ?`,
-      [id],
-    );
+    // DELETE
+    await connection.query(`DELETE FROM raw_material_in WHERE raw_in_id = ?`, [
+      id,
+    ]);
 
-    // stock adjust
+    // STOCK REVERSE
     await connection.query(
       `UPDATE raw_material_stock
        SET total_in_qty = total_in_qty - ?,
@@ -134,7 +149,7 @@ const deleteRawMaterialIn = async (req, res) => {
 
     res.status(200).json({
       success: true,
-      message: "Soft deleted successfully",
+      message: "Deleted successfully",
     });
   } catch (error) {
     await connection.rollback();
@@ -150,8 +165,7 @@ const deleteRawMaterialIn = async (req, res) => {
   }
 };
 
-//update
-
+// UPDATE RAW MATERIAL IN
 const updateRawMaterialIn = async (req, res) => {
   const connection = await db.getConnection();
 
@@ -159,13 +173,13 @@ const updateRawMaterialIn = async (req, res) => {
     await connection.beginTransaction();
 
     const { id } = req.params;
-    const { material_id, in_date, quantity, unit_price } = req.body;
+    const { material_id, in_date, quantity, unit_price, invoice_no } = req.body;
 
-    const total_price = quantity * unit_price;
+    const total_price = Number(quantity) * Number(unit_price);
 
-    // 1. Get old record
+    // old record
     const [oldRows] = await connection.query(
-      `SELECT * FROM raw_material_in WHERE raw_in_id = ? AND is_active = 1`,
+      `SELECT * FROM raw_material_in WHERE raw_in_id = ?`,
       [id],
     );
 
@@ -179,7 +193,7 @@ const updateRawMaterialIn = async (req, res) => {
 
     const old = oldRows[0];
 
-    // 2. Reverse old stock
+    // reverse old stock
     await connection.query(
       `UPDATE raw_material_stock
        SET total_in_qty = total_in_qty - ?,
@@ -188,19 +202,21 @@ const updateRawMaterialIn = async (req, res) => {
       [old.quantity, old.quantity, old.material_id],
     );
 
-    // 3. Update record
+    // update record
     await connection.query(
       `UPDATE raw_material_in
        SET material_id = ?,
+           supplier_id = ?,
            in_date = ?,
            quantity = ?,
            unit_price = ?,
-           total_price = ?
+           total_price = ?,
+           invoice_no = ?
        WHERE raw_in_id = ?`,
-      [material_id, in_date, quantity, unit_price, total_price, id],
+      [material_id, supplier_id, in_date, quantity, unit_price, total_price, invoice_no, id],
     );
 
-    // 4. Apply new stock
+    // apply new stock
     const [stock] = await connection.query(
       `SELECT * FROM raw_material_stock WHERE material_id = ?`,
       [material_id],
@@ -209,8 +225,8 @@ const updateRawMaterialIn = async (req, res) => {
     if (stock.length === 0) {
       await connection.query(
         `INSERT INTO raw_material_stock
-        (material_id, total_in_qty, total_issue_qty, current_balance)
-        VALUES (?, ?, 0, ?)`,
+          (material_id, total_in_qty, total_issue_qty, current_balance)
+         VALUES (?, ?, 0, ?)`,
         [material_id, quantity, quantity],
       );
     } else {
@@ -227,7 +243,7 @@ const updateRawMaterialIn = async (req, res) => {
 
     res.status(200).json({
       success: true,
-      message: "Updated successfully and stock adjusted",
+      message: "Updated successfully",
     });
   } catch (error) {
     await connection.rollback();
@@ -235,7 +251,7 @@ const updateRawMaterialIn = async (req, res) => {
 
     res.status(500).json({
       success: false,
-      message: "Failed to update record",
+      message: "Failed to update",
       error: error.message,
     });
   } finally {
