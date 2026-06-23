@@ -1,6 +1,8 @@
 const db = require("../config/db");
 
+// ======================================================
 // GET ALL RAW MATERIAL IN
+// ======================================================
 const getRawMaterialIn = async (req, res) => {
   try {
     const [rows] = await db.query(`
@@ -14,7 +16,7 @@ const getRawMaterialIn = async (req, res) => {
       LEFT JOIN raw_material rm ON rmi.material_id = rm.material_id
       LEFT JOIN material_type mt ON rm.material_type_id = mt.material_type_id
       LEFT JOIN material_size ms ON rm.material_size_id = ms.material_size_id
-      LEFT JOIN supplier s ON rmi.supplier_id = s.supplier_id
+      LEFT JOIN supplier s ON rm.supplier_id = s.supplier_id
       ORDER BY rmi.raw_in_id DESC
     `);
 
@@ -29,46 +31,34 @@ const getRawMaterialIn = async (req, res) => {
   }
 };
 
+// ======================================================
 // CREATE RAW MATERIAL IN + STOCK UPDATE
+// ======================================================
 const createRawMaterialIn = async (req, res) => {
   const connection = await db.getConnection();
 
   try {
     await connection.beginTransaction();
 
-    const {
-      material_id,
-      supplier_id,
-      in_date,
-      quantity,
-      unit_price,
-      invoice_no,
-    } = req.body;
+    const { material_id, in_date, quantity, unit_price, invoice_no } = req.body;
 
     const total_price = Number(quantity) * Number(unit_price);
 
-    // 1. INSERT
+    // 1. INSERT RAW MATERIAL IN
     const [result] = await connection.query(
       `INSERT INTO raw_material_in
-        (material_id, supplier_id, in_date, quantity, unit_price, total_price, invoice_no)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [
-        material_id,
-        supplier_id,
-        in_date,
-        quantity,
-        unit_price,
-        total_price,
-        invoice_no,
-      ],
+        (material_id, in_date, quantity, unit_price, total_price, invoice_no)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [material_id, in_date, quantity, unit_price, total_price, invoice_no],
     );
 
-    // 2. STOCK UPDATE
+    // 2. STOCK CHECK
     const [stock] = await connection.query(
       `SELECT * FROM raw_material_stock WHERE material_id = ?`,
       [material_id],
     );
 
+    // 3. INSERT OR UPDATE STOCK
     if (stock.length === 0) {
       await connection.query(
         `INSERT INTO raw_material_stock
@@ -107,7 +97,9 @@ const createRawMaterialIn = async (req, res) => {
   }
 };
 
-// DELETE RAW MATERIAL IN (REAL DELETE)
+// ======================================================
+// DELETE RAW MATERIAL IN (SOFT BUSINESS DELETE)
+// ======================================================
 const deleteRawMaterialIn = async (req, res) => {
   const connection = await db.getConnection();
 
@@ -131,12 +123,12 @@ const deleteRawMaterialIn = async (req, res) => {
 
     const record = rows[0];
 
-    // DELETE
+    // 1. DELETE RECORD
     await connection.query(`DELETE FROM raw_material_in WHERE raw_in_id = ?`, [
       id,
     ]);
 
-    // STOCK REVERSE
+    // 2. REVERSE STOCK
     await connection.query(
       `UPDATE raw_material_stock
        SET total_in_qty = total_in_qty - ?,
@@ -165,7 +157,9 @@ const deleteRawMaterialIn = async (req, res) => {
   }
 };
 
+// ======================================================
 // UPDATE RAW MATERIAL IN
+// ======================================================
 const updateRawMaterialIn = async (req, res) => {
   const connection = await db.getConnection();
 
@@ -173,11 +167,12 @@ const updateRawMaterialIn = async (req, res) => {
     await connection.beginTransaction();
 
     const { id } = req.params;
+
     const { material_id, in_date, quantity, unit_price, invoice_no } = req.body;
 
     const total_price = Number(quantity) * Number(unit_price);
 
-    // old record
+    // 1. GET OLD RECORD
     const [oldRows] = await connection.query(
       `SELECT * FROM raw_material_in WHERE raw_in_id = ?`,
       [id],
@@ -193,7 +188,7 @@ const updateRawMaterialIn = async (req, res) => {
 
     const old = oldRows[0];
 
-    // reverse old stock
+    // 2. REVERSE OLD STOCK
     await connection.query(
       `UPDATE raw_material_stock
        SET total_in_qty = total_in_qty - ?,
@@ -202,21 +197,20 @@ const updateRawMaterialIn = async (req, res) => {
       [old.quantity, old.quantity, old.material_id],
     );
 
-    // update record
+    // 3. UPDATE RECORD
     await connection.query(
       `UPDATE raw_material_in
        SET material_id = ?,
-           supplier_id = ?,
            in_date = ?,
            quantity = ?,
            unit_price = ?,
            total_price = ?,
            invoice_no = ?
        WHERE raw_in_id = ?`,
-      [material_id, supplier_id, in_date, quantity, unit_price, total_price, invoice_no, id],
+      [material_id, in_date, quantity, unit_price, total_price, invoice_no, id],
     );
 
-    // apply new stock
+    // 4. APPLY NEW STOCK
     const [stock] = await connection.query(
       `SELECT * FROM raw_material_stock WHERE material_id = ?`,
       [material_id],
@@ -259,6 +253,7 @@ const updateRawMaterialIn = async (req, res) => {
   }
 };
 
+// ======================================================
 module.exports = {
   getRawMaterialIn,
   createRawMaterialIn,
