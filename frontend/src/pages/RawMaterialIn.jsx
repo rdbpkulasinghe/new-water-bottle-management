@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 
 import { getMaterials } from "../api/materialApi";
 import MainLayout from "../layouts/MainLayout";
-import { getSuppliers } from "../api/supplierApi";
 
 import {
   getRawMaterialIns,
@@ -12,17 +11,18 @@ import {
 export default function RawMaterialIn() {
   const [materials, setMaterials] = useState([]);
   const [records, setRecords] = useState([]);
-  const [suppliers, setSuppliers] = useState([]);
 
   const [formData, setFormData] = useState({
     material_id: "",
-    supplier_id: "",
     in_date: "",
     quantity: "",
     unit_price: "",
     invoice_no: "",
   });
 
+  // =========================
+  // LOAD MATERIALS
+  // =========================
   const loadMaterials = async () => {
     try {
       const res = await getMaterials();
@@ -32,15 +32,9 @@ export default function RawMaterialIn() {
     }
   };
 
-  const loadSuppliers = async () => {
-    try {
-      const res = await getSuppliers();
-      setSuppliers(res.data);
-    } catch (error) {
-      console.log(error);
-    }
-  };
-
+  // =========================
+  // LOAD RECORDS
+  // =========================
   const loadRecords = async () => {
     try {
       const res = await getRawMaterialIns();
@@ -52,10 +46,12 @@ export default function RawMaterialIn() {
 
   useEffect(() => {
     loadMaterials();
-    loadSuppliers();
     loadRecords();
   }, []);
 
+  // =========================
+  // HANDLE CHANGE
+  // =========================
   const handleChange = (e) => {
     setFormData({
       ...formData,
@@ -63,6 +59,9 @@ export default function RawMaterialIn() {
     });
   };
 
+  // =========================
+  // SUBMIT
+  // =========================
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -91,11 +90,13 @@ export default function RawMaterialIn() {
       <div className="p-6">
         <h1 className="text-2xl font-bold mb-6">Raw Material In</h1>
 
+        {/* ================= FORM ================= */}
         <form
           onSubmit={handleSubmit}
           className="bg-white p-5 rounded-xl shadow mb-6"
         >
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+            {/* MATERIAL SELECT */}
             <select
               name="material_id"
               value={formData.material_id}
@@ -107,11 +108,12 @@ export default function RawMaterialIn() {
 
               {materials.map((m) => (
                 <option key={m.material_id} value={m.material_id}>
-                  {m.material_name}
+                  {`${m.material_name} | ${m.supplier_name} | ${m.material_type_name} | ${m.size_name}`}
                 </option>
               ))}
             </select>
 
+            {/* DATE */}
             <input
               type="date"
               name="in_date"
@@ -121,6 +123,7 @@ export default function RawMaterialIn() {
               required
             />
 
+            {/* QUANTITY */}
             <input
               type="number"
               name="quantity"
@@ -131,6 +134,7 @@ export default function RawMaterialIn() {
               required
             />
 
+            {/* UNIT PRICE */}
             <input
               type="number"
               step="0.01"
@@ -142,6 +146,7 @@ export default function RawMaterialIn() {
               required
             />
 
+            {/* INVOICE */}
             <input
               type="text"
               name="invoice_no"
@@ -151,21 +156,6 @@ export default function RawMaterialIn() {
               className="border p-3 rounded"
               required
             />
-            <select
-              name="supplier_id"
-              value={formData.supplier_id}
-              onChange={handleChange}
-              className="border p-3 rounded"
-              required
-            >
-              <option value="">Select Supplier</option>
-
-              {suppliers.map((supplier) => (
-                <option key={supplier.supplier_id} value={supplier.supplier_id}>
-                  {supplier.supplier_name}
-                </option>
-              ))}
-            </select>
           </div>
 
           <button
@@ -176,6 +166,7 @@ export default function RawMaterialIn() {
           </button>
         </form>
 
+        {/* ================= TABLE ================= */}
         <div className="bg-white rounded-xl shadow overflow-x-auto">
           <table className="w-full">
             <thead>
@@ -187,7 +178,6 @@ export default function RawMaterialIn() {
                 <th className="p-3 text-left">Total</th>
                 <th className="p-3 text-left">Invoice No</th>
                 <th className="p-3 text-left">Supplier</th>
-
               </tr>
             </thead>
 
@@ -196,23 +186,19 @@ export default function RawMaterialIn() {
                 records.map((r) => (
                   <tr key={r.raw_in_id} className="border-b">
                     <td className="p-3">{r.material_name}</td>
-
                     <td className="p-3">{r.in_date?.split("T")[0]}</td>
-
                     <td className="p-3">{r.quantity}</td>
-
                     <td className="p-3">{r.unit_price}</td>
-
                     <td className="p-3">{r.total_price}</td>
-
                     <td className="p-3">{r.invoice_no}</td>
-                    
+
+                    {/* supplier still shown via JOIN */}
                     <td className="p-3">{r.supplier_name}</td>
                   </tr>
                 ))
               ) : (
                 <tr>
-                  <td colSpan="6" className="p-4 text-center text-gray-500">
+                  <td colSpan="7" className="p-4 text-center text-gray-500">
                     No records found
                   </td>
                 </tr>
