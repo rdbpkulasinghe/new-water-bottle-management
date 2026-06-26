@@ -141,14 +141,17 @@ export default function MaterialForm({
             className="w-full border p-3 rounded-xl"
           />
 
-          {/* UNIT */}
-          <input
+             {/* UNIT */}
+          <select
             name="unit"
-            placeholder="Unit"
             value={formData.unit}
             onChange={handleChange}
             className="w-full border p-3 rounded-xl"
-          />
+          >
+            <option value="">Select Unit</option>
+            <option value="pcs">pcs</option>
+            <option value="kg">kg</option>
+          </select>
 
           {/* PRICE */}
           <input
