@@ -1,232 +1,186 @@
 const db = require("../config/db");
 
-//
-// GET ALL PRODUCTION OUT
-//
 const getProductionOut = async (req, res) => {
   try {
     const [rows] = await db.query(`
-      SELECT *
-      FROM production_out
-      ORDER BY prod_out_id DESC
+      SELECT
+        po.prod_out_id,
+        po.prod_in_id,
+        po.out_date,
+        po.remarks,
+        po.product_type,
+        po.out_quantity,
+        po.created_at,
+        pi.in_date,
+        pi.target_quantity,
+
+        -- ✅ ADD THIS (USED + REMAINING LOGIC)
+        (
+          SELECT SUM(out_quantity)
+          FROM production_out
+          WHERE prod_in_id = po.prod_in_id
+        ) AS used_quantity,
+
+        (
+          pi.target_quantity -
+          (
+            SELECT SUM(out_quantity)
+            FROM production_out
+            WHERE prod_in_id = po.prod_in_id
+          )
+        ) AS remaining_quantity
+
+      FROM production_out po
+      LEFT JOIN production_in pi
+        ON po.prod_in_id = pi.prod_in_id
+      ORDER BY po.prod_out_id DESC
     `);
 
-    res.status(200).json(rows);
-  } catch (error) {
-    console.log(error);
-    res.status(500).json({
-      success: false,
-      message: "Failed to fetch production out",
-    });
+    res.json(rows);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
   }
 };
 
-//
-// GET SINGLE PRODUCTION OUT (with details)
-//
-const getProductionOutById = async (req, res) => {
-  try {
-    const { id } = req.params;
-
-    const [header] = await db.query(
-      `SELECT * FROM production_out WHERE prod_out_id = ?`,
-      [id],
-    );
-
-    if (header.length === 0) {
-      return res.status(404).json({
-        success: false,
-        message: "Production out not found",
-      });
-    }
-
-    const [details] = await db.query(
-      `SELECT * FROM production_out_detail WHERE prod_out_id = ?`,
-      [id],
-    );
-
-    res.status(200).json({
-      header: header[0],
-      details,
-    });
-  } catch (error) {
-    console.log(error);
-    res.status(500).json({
-      success: false,
-      message: "Failed to fetch production out",
-    });
-  }
-};
-
-//
-// CREATE PRODUCTION OUT + STOCK DEDUCTION
-//
 const createProductionOut = async (req, res) => {
-  const connection = await db.getConnection();
-
   try {
-    await connection.beginTransaction();
+    const {
+      prod_in_id,
+      product_type,
+      out_quantity,
+      out_date,
+      remarks,
+    } = req.body;
 
-    const { out_date, shift, remarks, items } = req.body;
-
-    // 1. Insert header
-    const [result] = await connection.query(
-      `INSERT INTO production_out
-      (out_date, shift, remarks)
-      VALUES (?, ?, ?)`,
-      [out_date, shift, remarks],
+    // 1. Get target
+    const [rows] = await db.query(
+      "SELECT target_quantity FROM production_in WHERE prod_in_id = ?",
+      [prod_in_id]
     );
 
-    const prod_out_id = result.insertId;
-
-    // 2. Loop items
-    for (let item of items) {
-      const { bottle_size, label_type, lid_type, handle_type, quantity, rate } =
-        item;
-
-      const total = quantity * rate;
-
-      // Insert detail
-      await connection.query(
-        `INSERT INTO production_out_detail
-        (prod_out_id, bottle_size, label_type, lid_type, handle_type, quantity, rate, total)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          prod_out_id,
-          bottle_size,
-          label_type,
-          lid_type,
-          handle_type,
-          quantity,
-          rate,
-          total,
-        ],
-      );
-
-      // 3. Get stock
-      const [stock] = await connection.query(
-        `SELECT * FROM finished_goods_stock
-         WHERE bottle_size=? AND label_type=? AND lid_type=? AND handle_type=?`,
-        [bottle_size, label_type, lid_type, handle_type],
-      );
-
-      if (stock.length === 0) {
-        throw new Error(`Stock not found for ${bottle_size} - ${label_type}`);
-      }
-
-      const currentStock = stock[0].current_balance;
-
-      // 4. Check availability
-      if (currentStock < quantity) {
-        throw new Error(
-          `Insufficient stock for ${bottle_size} - available: ${currentStock}, required: ${quantity}`,
-        );
-      }
-
-      // 5. Update stock (DEDUCT)
-      await connection.query(
-        `UPDATE finished_goods_stock
-         SET out_quantity = out_quantity + ?,
-             current_balance = current_balance - ?
-         WHERE bottle_size=? AND label_type=? AND lid_type=? AND handle_type=?`,
-        [quantity, quantity, bottle_size, label_type, lid_type, handle_type],
-      );
+    if (rows.length === 0) {
+      return res.status(404).json({ message: "Production IN not found" });
     }
 
-    await connection.commit();
+    const target = Number(rows[0].target_quantity);
 
-    res.status(201).json({
-      success: true,
-      message: "Production out created successfully",
-      prod_out_id,
-    });
-  } catch (error) {
-    await connection.rollback();
-    console.log(error);
-
-    res.status(500).json({
-      success: false,
-      message: error.message || "Failed to create production out",
-    });
-  } finally {
-    connection.release();
-  }
-};
-
-//
-// DELETE PRODUCTION OUT + REVERSE STOCK
-//
-const deleteProductionOut = async (req, res) => {
-  const connection = await db.getConnection();
-
-  try {
-    await connection.beginTransaction();
-
-    const { id } = req.params;
-
-    // 1. Get details
-    const [details] = await connection.query(
-      `SELECT * FROM production_out_detail WHERE prod_out_id = ?`,
-      [id],
+    // 2. Get already used quantity (IMPORTANT FIX)
+    const [usedRows] = await db.query(
+      "SELECT SUM(out_quantity) AS usedQty FROM production_out WHERE prod_in_id = ?",
+      [prod_in_id]
     );
 
-    if (details.length === 0) {
-      return res.status(404).json({
-        success: false,
-        message: "Production out not found",
+    const usedQty = Number(usedRows[0].usedQty || 0);
+
+    // 3. Validate total
+    const newTotal = usedQty + Number(out_quantity);
+
+    if (newTotal > target) {
+      return res.status(400).json({
+        message: `Limit exceeded! Remaining: ${target - usedQty}`,
       });
     }
 
-    // 2. Reverse stock
-    for (let item of details) {
-      await connection.query(
-        `UPDATE finished_goods_stock
-         SET out_quantity = out_quantity - ?,
-             current_balance = current_balance + ?
-         WHERE bottle_size=? AND label_type=? AND lid_type=? AND handle_type=?`,
-        [
-          item.quantity,
-          item.quantity,
-          item.bottle_size,
-          item.label_type,
-          item.lid_type,
-          item.handle_type,
-        ],
-      );
+    // 4. Insert
+    await db.query(
+      `INSERT INTO production_out
+      (prod_in_id, product_type, out_quantity, out_date, remarks)
+      VALUES (?, ?, ?, ?, ?)`,
+      [prod_in_id, product_type, out_quantity, out_date, remarks]
+    );
+
+    res.json({ success: true });
+
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};
+
+const updateProductionOut = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const {
+      prod_in_id,
+      product_type,
+      out_quantity,
+      out_date,
+      remarks,
+    } = req.body;
+
+    // 1. Get target
+    const [rows] = await db.query(
+      "SELECT target_quantity FROM production_in WHERE prod_in_id = ?",
+      [prod_in_id]
+    );
+
+    const target = Number(rows[0].target_quantity);
+
+    // 2. Get used excluding current record
+    const [usedRows] = await db.query(
+      `SELECT SUM(out_quantity) AS usedQty
+       FROM production_out
+       WHERE prod_in_id = ? AND prod_out_id != ?`,
+      [prod_in_id, id]
+    );
+
+    const usedQty = Number(usedRows[0].usedQty || 0);
+
+    // 3. Validate
+    const newTotal = usedQty + Number(out_quantity);
+
+    if (newTotal > target) {
+      return res.status(400).json({
+        message: `Limit exceeded! Remaining: ${target - usedQty}`,
+      });
     }
 
-    // 3. Delete details + header
-    await connection.query(
-      `DELETE FROM production_out_detail WHERE prod_out_id = ?`,
+    // 4. Update
+    await db.query(
+      `UPDATE production_out
+       SET
+         prod_in_id=?,
+         out_date=?,
+         remarks=?,
+         product_type=?,
+         out_quantity=?
+       WHERE prod_out_id=?`,
+      [
+        prod_in_id,
+        out_date,
+        remarks,
+        product_type,
+        out_quantity,
+        id,
+      ]
+    );
+
+    res.json({ success: true });
+
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};
+
+
+const deleteProductionOut = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    await db.query(
+      `DELETE FROM production_out WHERE prod_out_id=?`,
       [id],
     );
 
-    await connection.query(`DELETE FROM production_out WHERE prod_out_id = ?`, [
-      id,
-    ]);
-
-    await connection.commit();
-
-    res.status(200).json({
-      success: true,
-      message: "Production out deleted and stock restored",
-    });
-  } catch (error) {
-    await connection.rollback();
-    console.log(error);
-
-    res.status(500).json({
-      success: false,
-      message: "Failed to delete production out",
-    });
-  } finally {
-    connection.release();
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
   }
 };
 
 module.exports = {
   getProductionOut,
-  getProductionOutById,
   createProductionOut,
+  updateProductionOut,
   deleteProductionOut,
 };
