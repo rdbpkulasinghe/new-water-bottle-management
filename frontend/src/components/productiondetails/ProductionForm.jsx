@@ -13,12 +13,12 @@ export default function ProductionForm({ setIsOpen, refresh }) {
     in_date: "",
     shift_id: "",
     operator_id: "",
+    target_material_id: "",
+    target_quantity: "",
     remarks: "",
   });
 
-  const [items, setItems] = useState([
-    { material_id: "", quantity: "" },
-  ]);
+  const [items, setItems] = useState([{ material_id: "", quantity: "" }]);
 
   useEffect(() => {
     loadData();
@@ -89,7 +89,6 @@ export default function ProductionForm({ setIsOpen, refresh }) {
         <h2 className="text-2xl font-bold mb-4">Add Production In</h2>
 
         <form onSubmit={handleSubmit} className="space-y-3">
-
           {/* DATE */}
           <input
             type="date"
@@ -129,7 +128,7 @@ export default function ProductionForm({ setIsOpen, refresh }) {
             ))}
           </select>
 
-          {/* REMARKS */}
+             {/* REMARKS */}
           <input
             type="text"
             name="remarks"
@@ -139,12 +138,41 @@ export default function ProductionForm({ setIsOpen, refresh }) {
             className="w-full border p-2 rounded"
           />
 
+          {/* DAILY PRODUCTION TARGET */}
+          <h3 className="font-semibold mt-3">Daily Production Target</h3>
+
+          <div className="flex gap-2">
+            {/* Material */}
+            <select
+              name="target_material_id"
+              value={formData.target_material_id}
+              onChange={handleChange}
+              className="border p-2 rounded flex-1"
+            >
+              <option value="">Select Material</option>
+              {materials.map((m) => (
+                <option key={m.material_id} value={m.material_id}>
+                  {m.material_name}
+                </option>
+              ))}
+            </select>
+            {/* Target Quantity */}
+            <input
+              type="number"
+              name="target_quantity"
+              placeholder="Target Qty"
+              value={formData.target_quantity}
+              onChange={handleChange}
+              className="border p-2 rounded w-36"
+              min="0"
+            />
+          </div>
+
           {/* MATERIALS */}
           <h3 className="font-bold mt-3">Materials</h3>
 
           {items.map((item, index) => (
             <div key={index} className="flex gap-2 mb-2">
-
               {/* MATERIAL */}
               <select
                 value={item.material_id}
@@ -194,7 +222,6 @@ export default function ProductionForm({ setIsOpen, refresh }) {
 
           {/* BUTTONS */}
           <div className="flex justify-end gap-3 mt-4">
-
             <button
               type="button"
               onClick={() => setIsOpen(false)}
@@ -209,9 +236,7 @@ export default function ProductionForm({ setIsOpen, refresh }) {
             >
               Save
             </button>
-
           </div>
-
         </form>
       </div>
     </div>

@@ -2,6 +2,7 @@ export default function ProductionTable({
   productions,
   handleDelete,
   handleStatusChange,
+  handleView,
 }) {
   // const statusColor = (status) => {
   //   switch (status) {
@@ -55,24 +56,22 @@ export default function ProductionTable({
 
   return (
     <div className="bg-white p-5 rounded-xl shadow overflow-x-auto">
-      <table className="w-full border-collapse">
-        <thead>
+<table className="w-full border-collapse table-fixed">          <thead>
           <tr className="border-b bg-gray-100">
             <th className="p-3">ID</th>
             <th className="p-3">Date</th>
             <th className="p-3">Shift</th>
             <th className="p-3">Operator</th>
             <th className="p-3">Remarks</th>
-            <th className="p-3">Materials</th>
-            {/* <th className="p-3">Status</th> */}
             <th className="p-3">Action</th>
+            {/* <th className="p-3">Status</th> */}
           </tr>
         </thead>
 
         <tbody>
           {productions.length === 0 ? (
             <tr>
-              <td colSpan="7" className="text-center p-5">
+              <td colSpan="6" className="text-center p-5">
                 No Productions Found
               </td>
             </tr>
@@ -85,47 +84,21 @@ export default function ProductionTable({
                 <td className="p-3">{p.operator_name}</td>
                 <td className="p-3">{p.remarks}</td>
                 <td className="p-3">
-                  {p.items?.length > 0 ? (
-                    <div className="space-y-1">
-                      {p.items.map((item, index) => (
-                        <div key={index} className="text-sm">
-                          {item.material_name} - {item.quantity}
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <span className="text-gray-400 text-sm">No items</span>
-                  )}
-                </td>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => handleView(p)}
+                      className="bg-blue-600 text-white px-3 py-1 rounded"
+                    >
+                      View
+                    </button>
 
-                {/* STATUS COLUMN COMMENTED */}
-                {/* 
-                <td className="p-3">
-                  <button
-                    onClick={() => handleStatusClick(p)}
-                    disabled={
-                      p.status === "COMPLETED" || p.status === "CANCELLED"
-                    }
-                    className={`text-white px-3 py-1 rounded text-sm ${statusColor(
-                      p.status
-                    )} ${
-                      p.status === "COMPLETED" || p.status === "CANCELLED"
-                        ? "opacity-60 cursor-not-allowed"
-                        : "cursor-pointer hover:opacity-80"
-                    }`}
-                  >
-                    {p.status}
-                  </button>
-                </td>
-                */}
-
-                <td className="p-3">
-                  <button
-                    onClick={() => confirmDelete(p.prod_in_id)}
-                    className="bg-red-600 text-white px-3 py-1 rounded"
-                  >
-                    Delete
-                  </button>
+                    <button
+                      onClick={() => confirmDelete(p.prod_in_id)}
+                      className="bg-red-600 text-white px-3 py-1 rounded"
+                    >
+                      Delete
+                    </button>
+                  </div>
                 </td>
               </tr>
             ))

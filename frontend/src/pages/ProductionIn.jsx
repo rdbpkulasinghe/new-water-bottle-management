@@ -8,13 +8,16 @@ import {
   getProductionIn,
   deleteProductionIn,
   updateProductionStatus,
-
+  getProductionInById, 
 } from "../api/productionApi";
 
 export default function ProductionIn() {
   const [productions, setProductions] = useState([]);
   const [isOpen, setIsOpen] = useState(false);
+  const [selectedProduction, setSelectedProduction] = useState(null);
+  const [isViewOpen, setIsViewOpen] = useState(false);
 
+  // LOAD TABLE DATA
   const loadData = async () => {
     const res = await getProductionIn();
     setProductions(res.data);
@@ -24,18 +27,32 @@ export default function ProductionIn() {
     loadData();
   }, []);
 
+  // DELETE
   const handleDelete = async (id) => {
     await deleteProductionIn(id);
     loadData();
   };
 
- const handleStatusChange = async (id, status) => {
-  await updateProductionStatus(id, status);
-  loadData();
-};
+  const handleView = async (production) => {
+    const res = await getProductionInById(production.prod_in_id);
+
+    setSelectedProduction({
+      ...res.data.header,
+      items: res.data.details,
+    });
+
+    setIsViewOpen(true);
+  };
+
+  // STATUS CHANGE
+  const handleStatusChange = async (id, status) => {
+    await updateProductionStatus(id, status);
+    loadData();
+  };
 
   return (
     <MainLayout>
+      {/* HEADER */}
       <div className="flex justify-between mb-5">
         <h1 className="text-3xl font-bold">Production In</h1>
 
@@ -47,13 +64,76 @@ export default function ProductionIn() {
         </button>
       </div>
 
+      {/* TABLE */}
       <ProductionTable
         productions={productions}
         handleDelete={handleDelete}
         handleStatusChange={handleStatusChange}
+        handleView={handleView}
       />
 
-      {isOpen && <ProductionForm setIsOpen={setIsOpen} refresh={loadData} />}
+      {/* ADD FORM */}
+      {isOpen && (
+        <ProductionForm setIsOpen={setIsOpen} refresh={loadData} />
+      )}
+
+      {/* VIEW MODAL */}
+      {isViewOpen && selectedProduction && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center">
+          <div className="bg-white p-6 rounded-xl w-full max-w-xl">
+
+            <h2 className="text-xl font-bold mb-4">
+              Production {selectedProduction.prod_in_id}
+            </h2>
+
+            {/* BASIC INFO */}
+            <div className="space-y-1 mb-4">
+              <p>Date: {selectedProduction.in_date?.split("T")[0]}</p>
+          
+            </div>
+
+            {/* TARGET */}
+            <div className="border p-3 rounded mb-4">
+              <h3 className="font-semibold mb-2">Target</h3>
+
+              <p>
+                Material ID: {selectedProduction.target_material_id || "-"}
+              </p>
+
+              <p>
+                Quantity: {selectedProduction.target_quantity || 0}
+              </p>
+            </div>
+
+            {/* ITEMS */}
+            <div className="border p-3 rounded">
+              <h3 className="font-semibold mb-2">Items</h3>
+
+              {selectedProduction.items?.length > 0 ? (
+                selectedProduction.items.map((item, i) => (
+                  <div key={i} className="flex justify-between">
+                    <span>{item.material_name}</span>
+                    <span>{item.quantity}</span>
+                  </div>
+                ))
+              ) : (
+                <p className="text-gray-400">No items</p>
+              )}
+            </div>
+
+            {/* CLOSE */}
+            <div className="text-right mt-4">
+              <button
+                onClick={() => setIsViewOpen(false)}
+                className="bg-gray-500 text-white px-4 py-2 rounded"
+              >
+                Close
+              </button>
+            </div>
+
+          </div>
+        </div>
+      )}
     </MainLayout>
   );
 }
