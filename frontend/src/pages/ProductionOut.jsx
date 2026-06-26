@@ -1,48 +1,40 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import MainLayout from "../layouts/MainLayout";
-import ProductionOutForm from "../components/productiondetails/production_outForm";
-import ProductionOutTable from "../components/productiondetails/production_outTable";
+import ProductionOutForm from "../components/productiondetails/ProductionOutForm";
+import ProductionOutTable from "../components/productiondetails/ProductionOutTable";
+
+const API = "http://localhost:5001/api";
 
 export default function ProductionOut() {
-  const [records, setRecords] = useState([
-    {
-      id: 1,
-      date: "2026-05-23",
-      hour: "10:00",
-      bottleSize: "5L",
-      quantity: 500,
-      notes: "Morning dispatch",
-    },
-  ]);
-
+  const [records, setRecords] = useState([]);
+  const [productions, setProductions] = useState([]);
   const [isOpen, setIsOpen] = useState(false);
   const [editingRecord, setEditingRecord] = useState(null);
-  const [search, setSearch] = useState("");
 
-  const filteredRecords = records.filter(
-    (r) =>
-      r.bottleSize.toLowerCase().includes(search.toLowerCase()) ||
-      r.date.includes(search)
-  );
+  useEffect(() => {
+    fetch(`${API}/production-out`)
+      .then((r) => r.json())
+      .then(setRecords);
 
-  const handleDelete = (id) => {
-    setRecords(records.filter((r) => r.id !== id));
-  };
+    fetch(`${API}/production-in`)
+      .then((r) => r.json())
+      .then(setProductions);
+  }, []);
 
-  const handleEdit = (record) => {
-    setEditingRecord(record);
-    setIsOpen(true);
+  const handleDelete = async (id) => {
+    await fetch(`${API}/production-out/${id}`, {
+      method: "DELETE",
+    });
+
+    setRecords((prev) =>
+      prev.filter((r) => r.prod_out_id !== id)
+    );
   };
 
   return (
     <MainLayout>
-      <div className="flex justify-between items-center mb-6">
-        <input
-          className="border p-2 rounded"
-          placeholder="Search..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+      <div className="flex justify-between mb-5">
+        <h1 className="text-xl font-bold">Production Out</h1>
 
         <button
           onClick={() => {
@@ -51,21 +43,22 @@ export default function ProductionOut() {
           }}
           className="bg-blue-900 text-white px-4 py-2 rounded"
         >
-          Add OUT Record
+          + Add Production Out
         </button>
       </div>
 
       <ProductionOutTable
-        records={filteredRecords}
-        handleEdit={handleEdit}
+        records={records}
         handleDelete={handleDelete}
+        setEditingRecord={setEditingRecord}
+        setIsOpen={setIsOpen}
       />
 
       {isOpen && (
         <ProductionOutForm
-          records={records}
-          setRecords={setRecords}
           setIsOpen={setIsOpen}
+          setRecords={setRecords}
+          productions={productions}
           editingRecord={editingRecord}
           setEditingRecord={setEditingRecord}
         />

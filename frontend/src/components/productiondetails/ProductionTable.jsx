@@ -56,7 +56,9 @@ export default function ProductionTable({
 
   return (
     <div className="bg-white p-5 rounded-xl shadow overflow-x-auto">
-<table className="w-full border-collapse table-fixed">          <thead>
+      <table className="w-full border-collapse table-fixed">
+        {" "}
+        <thead>
           <tr className="border-b bg-gray-100">
             <th className="p-3">ID</th>
             <th className="p-3">Date</th>
@@ -67,7 +69,6 @@ export default function ProductionTable({
             {/* <th className="p-3">Status</th> */}
           </tr>
         </thead>
-
         <tbody>
           {productions.length === 0 ? (
             <tr>

@@ -1,0 +1,77 @@
+export default function ProductionOutTable({
+  records,
+  handleDelete,
+  setEditingRecord,
+  setIsOpen,
+}) {
+
+  const getProductType = (type) => {
+    if (type === 1 || type === "1") return "Label";
+    if (type === 2 || type === "2") return "Bottle";
+    return "-";
+  };
+
+  return (
+    <div className="bg-white p-5 rounded-xl shadow">
+
+      <table className="w-full border-collapse table-fixed">
+
+        <thead>
+          <tr className="border-b">
+            <th>Date</th>
+            <th>IN ID</th>
+            <th>Product</th>
+            <th>Qty</th>
+            <th>Remarks</th>
+            <th>Remaining</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          {records.map((r) => (
+            <tr key={r.prod_out_id} className="border-b text-center">
+
+              <td className="p-2" >
+                {new Date(r.out_date).toLocaleString("en-GB")}
+              </td>
+
+              <td className="p-2">#{r.prod_in_id}</td>
+
+              <td className="p-2">{getProductType(r.product_type)}</td>
+
+              <td className="p-2">{r.out_quantity}</td>
+
+              <td className="p-2">{r.remarks}</td>
+              <td>{r.remaining_quantity}</td>
+
+
+              <td className="p-2 flex gap-2">
+
+                <button
+                  onClick={() => {
+                    setEditingRecord(r);
+                    setIsOpen(true);
+                  }}
+                  className="bg-green-600 text-white px-3 py-1 rounded"
+                >
+                  Edit
+                </button>
+
+                <button
+                  onClick={() => handleDelete(r.prod_out_id)}
+                  className="bg-red-500 text-white px-3 py-1 rounded"
+                >
+                  Delete
+                </button>
+
+              </td>
+
+            </tr>
+          ))}
+        </tbody>
+
+      </table>
+    </div>
+  );
+}
