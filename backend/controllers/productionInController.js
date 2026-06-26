@@ -18,10 +18,12 @@ const getProductionIn = async (req, res) => {
 
     res.status(200).json(rows);
   } catch (error) {
-    console.log(error);
+    console.error("getProductionInById ERROR:", error);
+
     res.status(500).json({
       success: false,
       message: "Failed to fetch production",
+      error: error.message,
     });
   }
 };
@@ -46,13 +48,19 @@ const getProductionInById = async (req, res) => {
     }
 
     const [details] = await db.query(
-      `SELECT 
-        pd.*,
-        rm.material_name,
-        rm.material_type
-      FROM production_in_detail pd
-      LEFT JOIN raw_material rm ON pd.material_id = rm.material_id
-      WHERE pd.prod_in_id = ?`,
+      `
+    SELECT 
+    pd.*,
+    rm.material_name,
+    rm.unit,
+    rm.unit_price,
+    rm.material_type_id,
+    rm.material_size_id
+  FROM production_in_detail pd
+  LEFT JOIN raw_material rm 
+    ON pd.material_id = rm.material_id
+  WHERE pd.prod_in_id = ?
+  `,
       [id],
     );
 
@@ -78,14 +86,29 @@ const createProductionIn = async (req, res) => {
   try {
     await connection.beginTransaction();
 
-    const { in_date, shift_id, operator_id, remarks, items } = req.body;
+    const {
+      in_date,
+      shift_id,
+      operator_id,
+      remarks,
+      items,
+      target_material_id,
+      target_quantity,
+    } = req.body;
 
     // 1. Insert production header
     const [result] = await connection.query(
       `INSERT INTO production_in
-      (in_date, shift_id, operator_id, remarks)
-      VALUES (?, ?, ?, ?)`,
-      [in_date, shift_id, operator_id, remarks],
+      (in_date, shift_id, operator_id, remarks, target_material_id, target_quantity)
+      VALUES (?, ?, ?, ?, ?, ?)`,
+      [
+        in_date,
+        shift_id,
+        operator_id,
+        remarks,
+        target_material_id,
+        target_quantity,
+      ],
     );
 
     const prod_in_id = result.insertId;
