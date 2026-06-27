@@ -92,23 +92,16 @@ const createProductionIn = async (req, res) => {
       operator_id,
       remarks,
       items,
-      target_material_id,
+      product_id,
       target_quantity,
     } = req.body;
 
     // 1. Insert production header
     const [result] = await connection.query(
       `INSERT INTO production_in
-      (in_date, shift_id, operator_id, remarks, target_material_id, target_quantity)
+      (in_date, shift_id, operator_id, remarks, product_id, target_quantity)
       VALUES (?, ?, ?, ?, ?, ?)`,
-      [
-        in_date,
-        shift_id,
-        operator_id,
-        remarks,
-        target_material_id,
-        target_quantity,
-      ],
+      [in_date, shift_id, operator_id, remarks, product_id, target_quantity],
     );
 
     const prod_in_id = result.insertId;

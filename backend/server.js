@@ -13,7 +13,7 @@ app.use(
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
     credentials: true,
-  })
+  }),
 );
 // Parse JSON body
 app.use(express.json());
@@ -33,6 +33,7 @@ const shiftRoutes = require("./routes/shiftRoutes");
 const rawMaterialStockRoutes = require("./routes/rawMaterialStockRoutes");
 const productionStatusRoutes = require("./routes/productionStatusRoutes");
 const userRoutes = require("./routes/userRoutes");
+const productRoutes = require("./routes/productRoutes");
 
 // Base route
 app.get("/", (req, res) => {
@@ -54,6 +55,7 @@ app.use("/api/shifts", shiftRoutes);
 app.use("/api/raw-material-stock", rawMaterialStockRoutes);
 app.use("/api/production-status", productionStatusRoutes);
 app.use("/api/users", userRoutes);
+app.use("/api/products", productRoutes);
 
 // ERROR HANDLING
 
@@ -63,7 +65,7 @@ app.use((req, res) => {
 
 // START SERVER
 
-const PORT = process.env.PORT || 5001;
+const PORT = process.env.PORT || 5000;
 
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT} 🚀`);

@@ -44,18 +44,13 @@ const getProductionOut = async (req, res) => {
 
 const createProductionOut = async (req, res) => {
   try {
-    const {
-      prod_in_id,
-      product_type,
-      out_quantity,
-      out_date,
-      remarks,
-    } = req.body;
+    const { prod_in_id, product_type, out_quantity, out_date, remarks } =
+      req.body;
 
     // 1. Get target
     const [rows] = await db.query(
       "SELECT target_quantity FROM production_in WHERE prod_in_id = ?",
-      [prod_in_id]
+      [prod_in_id],
     );
 
     if (rows.length === 0) {
@@ -67,7 +62,7 @@ const createProductionOut = async (req, res) => {
     // 2. Get already used quantity (IMPORTANT FIX)
     const [usedRows] = await db.query(
       "SELECT SUM(out_quantity) AS usedQty FROM production_out WHERE prod_in_id = ?",
-      [prod_in_id]
+      [prod_in_id],
     );
 
     const usedQty = Number(usedRows[0].usedQty || 0);
@@ -86,11 +81,10 @@ const createProductionOut = async (req, res) => {
       `INSERT INTO production_out
       (prod_in_id, product_type, out_quantity, out_date, remarks)
       VALUES (?, ?, ?, ?, ?)`,
-      [prod_in_id, product_type, out_quantity, out_date, remarks]
+      [prod_in_id, product_type, out_quantity, out_date, remarks],
     );
 
     res.json({ success: true });
-
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
@@ -100,18 +94,13 @@ const updateProductionOut = async (req, res) => {
   try {
     const { id } = req.params;
 
-    const {
-      prod_in_id,
-      product_type,
-      out_quantity,
-      out_date,
-      remarks,
-    } = req.body;
+    const { prod_in_id, product_type, out_quantity, out_date, remarks } =
+      req.body;
 
     // 1. Get target
     const [rows] = await db.query(
       "SELECT target_quantity FROM production_in WHERE prod_in_id = ?",
-      [prod_in_id]
+      [prod_in_id],
     );
 
     const target = Number(rows[0].target_quantity);
@@ -121,7 +110,7 @@ const updateProductionOut = async (req, res) => {
       `SELECT SUM(out_quantity) AS usedQty
        FROM production_out
        WHERE prod_in_id = ? AND prod_out_id != ?`,
-      [prod_in_id, id]
+      [prod_in_id, id],
     );
 
     const usedQty = Number(usedRows[0].usedQty || 0);
@@ -145,32 +134,20 @@ const updateProductionOut = async (req, res) => {
          product_type=?,
          out_quantity=?
        WHERE prod_out_id=?`,
-      [
-        prod_in_id,
-        out_date,
-        remarks,
-        product_type,
-        out_quantity,
-        id,
-      ]
+      [prod_in_id, out_date, remarks, product_type, out_quantity, id],
     );
 
     res.json({ success: true });
-
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
 };
 
-
 const deleteProductionOut = async (req, res) => {
   try {
     const { id } = req.params;
 
-    await db.query(
-      `DELETE FROM production_out WHERE prod_out_id=?`,
-      [id],
-    );
+    await db.query(`DELETE FROM production_out WHERE prod_out_id=?`, [id]);
 
     res.json({ success: true });
   } catch (err) {
