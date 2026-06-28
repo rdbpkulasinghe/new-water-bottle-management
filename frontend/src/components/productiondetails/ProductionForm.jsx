@@ -3,17 +3,19 @@ import { getUsers } from "../../api/userApi";
 import { getShifts } from "../../api/shiftApi";
 import { getMaterials } from "../../api/materialApi";
 import { createProductionIn } from "../../api/productionApi";
+import { getProducts } from "../../api/productApi";
 
 export default function ProductionForm({ setIsOpen, refresh }) {
   const [shifts, setShifts] = useState([]);
   const [materials, setMaterials] = useState([]);
   const [users, setUsers] = useState([]);
+  const [products, setProducts] = useState([]);
 
   const [formData, setFormData] = useState({
     in_date: "",
     shift_id: "",
     operator_id: "",
-    target_material_id: "",
+    product_id: "",
     target_quantity: "",
     remarks: "",
   });
@@ -35,6 +37,19 @@ export default function ProductionForm({ setIsOpen, refresh }) {
       setUsers(userRes.data);
     } catch (err) {
       console.log("Load error:", err);
+    }
+  };
+
+  useEffect(() => {
+    loadProducts();
+  }, []);
+
+  const loadProducts = async () => {
+    try {
+      const res = await getProducts();
+      setProducts(res.data); // IMPORTANT (.data)
+    } catch (error) {
+      console.log(error);
     }
   };
 
@@ -65,8 +80,12 @@ export default function ProductionForm({ setIsOpen, refresh }) {
     try {
       await createProductionIn({
         ...formData,
+
+        product_id: Number(formData.product_id), // ✅ FIXED
+
         shift_id: Number(formData.shift_id),
         operator_id: Number(formData.operator_id),
+
         items: items.map((i) => ({
           material_id: Number(i.material_id),
           quantity: Number(i.quantity),
@@ -128,7 +147,7 @@ export default function ProductionForm({ setIsOpen, refresh }) {
             ))}
           </select>
 
-             {/* REMARKS */}
+          {/* REMARKS */}
           <input
             type="text"
             name="remarks"
@@ -142,17 +161,23 @@ export default function ProductionForm({ setIsOpen, refresh }) {
           <h3 className="font-semibold mt-3">Daily Production Target</h3>
 
           <div className="flex gap-2">
-            {/* Material */}
+            {/* product */}
             <select
-              name="target_material_id"
-              value={formData.target_material_id}
-              onChange={handleChange}
-              className="border p-2 rounded flex-1"
+              name="product_id"
+              value={formData.product_id}
+              onChange={(e) =>
+                setFormData({
+                  ...formData,
+                  product_id: Number(e.target.value),
+                })
+              }
+              className="w-full border p-2 rounded"
             >
-              <option value="">Select Material</option>
-              {materials.map((m) => (
-                <option key={m.material_id} value={m.material_id}>
-                  {m.material_name}
+              <option value="">Select Product</option>
+
+              {products.map((p) => (
+                <option key={p.product_id} value={p.product_id}>
+                  {p.product_name} - {p.size}
                 </option>
               ))}
             </select>

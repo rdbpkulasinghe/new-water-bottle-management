@@ -8,7 +8,7 @@ import {
   getProductionIn,
   deleteProductionIn,
   updateProductionStatus,
-  getProductionInById, 
+  getProductionInById,
 } from "../api/productionApi";
 
 export default function ProductionIn() {
@@ -73,15 +73,12 @@ export default function ProductionIn() {
       />
 
       {/* ADD FORM */}
-      {isOpen && (
-        <ProductionForm setIsOpen={setIsOpen} refresh={loadData} />
-      )}
+      {isOpen && <ProductionForm setIsOpen={setIsOpen} refresh={loadData} />}
 
       {/* VIEW MODAL */}
       {isViewOpen && selectedProduction && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center">
           <div className="bg-white p-6 rounded-xl w-full max-w-xl">
-
             <h2 className="text-xl font-bold mb-4">
               Production {selectedProduction.prod_in_id}
             </h2>
@@ -89,20 +86,15 @@ export default function ProductionIn() {
             {/* BASIC INFO */}
             <div className="space-y-1 mb-4">
               <p>Date: {selectedProduction.in_date?.split("T")[0]}</p>
-          
             </div>
 
             {/* TARGET */}
             <div className="border p-3 rounded mb-4">
               <h3 className="font-semibold mb-2">Target</h3>
 
-              <p>
-                Material ID: {selectedProduction.target_material_id || "-"}
-              </p>
+              <p>Product ID: {selectedProduction.product_id || "-"}</p>
 
-              <p>
-                Quantity: {selectedProduction.target_quantity || 0}
-              </p>
+              <p>Quantity: {selectedProduction.target_quantity || 0}</p>
             </div>
 
             {/* ITEMS */}
@@ -130,7 +122,6 @@ export default function ProductionIn() {
                 Close
               </button>
             </div>
-
           </div>
         </div>
       )}

@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
-
-const API = "http://localhost:5001/api";
+import {
+  createProductionOut,
+  updateProductionOut,
+  getProductionOut,
+} from "../../api/productionOutApi";
 
 export default function ProductionOutForm({
   setIsOpen,
@@ -11,6 +14,7 @@ export default function ProductionOutForm({
 }) {
   const [formData, setFormData] = useState({
     prod_in_id: "",
+    product_id: "",
     product_type: "",
     out_quantity: "",
     remarks: "",
@@ -39,54 +43,35 @@ export default function ProductionOutForm({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setError(""); // clear previous error
+
+    setError("");
 
     const payload = {
       ...formData,
       out_date: new Date().toISOString().split("T")[0],
     };
 
-    const url = editingRecord
-      ? `${API}/production-out/${editingRecord.prod_out_id}`
-      : `${API}/production-out`;
-
-    const method = editingRecord ? "PUT" : "POST";
-
     try {
-      const res = await fetch(url, {
-        method,
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(payload),
-      });
-
-      const data = await res.json();
-
-      // ❌ HANDLE ERROR
-      if (!res.ok) {
-        setError(data.message || "Out quantity limit exceeded");
-        return;
+      if (editingRecord) {
+        await updateProductionOut(editingRecord.prod_out_id, payload);
+      } else {
+        await createProductionOut(payload);
       }
 
-      // ✅ SUCCESS
-      const updated = await fetch(`${API}/production-out`);
-      const list = await updated.json();
+      const res = await getProductionOut();
 
-      setRecords(list);
+      setRecords(res.data);
+
       setIsOpen(false);
       setEditingRecord(null);
-
     } catch (err) {
-      setError("Server error. Please try again.");
+      setError(err.response?.data?.message || "Server Error");
     }
   };
 
   return (
     <div className="fixed inset-0 bg-black/40 flex justify-center items-center">
-
       <div className="bg-white p-6 rounded-xl w-[450px]">
-
         <h2 className="text-xl font-bold mb-4">
           {editingRecord ? "Edit Production Out" : "Add Production Out"}
         </h2>
@@ -99,7 +84,6 @@ export default function ProductionOutForm({
         )}
 
         <form onSubmit={handleSubmit} className="space-y-3">
-
           {/* IN ID */}
           <select
             name="prod_in_id"
@@ -151,7 +135,6 @@ export default function ProductionOutForm({
 
           {/* BUTTONS */}
           <div className="flex justify-end gap-3 mt-4">
-
             <button
               type="button"
               onClick={() => {
@@ -169,13 +152,9 @@ export default function ProductionOutForm({
             >
               Save
             </button>
-
           </div>
-
         </form>
-
       </div>
-
     </div>
   );
 }

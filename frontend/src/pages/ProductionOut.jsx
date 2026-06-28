@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import MainLayout from "../layouts/MainLayout";
 import ProductionOutForm from "../components/productiondetails/ProductionOutForm";
 import ProductionOutTable from "../components/productiondetails/ProductionOutTable";
-
-const API = "http://localhost:5001/api";
+import { getProductionOut, deleteProductionOut } from "../api/productionOutApi";
+import { getProductionIn } from "../api/productionApi";
 
 export default function ProductionOut() {
   const [records, setRecords] = useState([]);
@@ -12,23 +12,36 @@ export default function ProductionOut() {
   const [editingRecord, setEditingRecord] = useState(null);
 
   useEffect(() => {
-    fetch(`${API}/production-out`)
-      .then((r) => r.json())
-      .then(setRecords);
-
-    fetch(`${API}/production-in`)
-      .then((r) => r.json())
-      .then(setProductions);
+    loadProductionOut();
+    loadProductionIn();
   }, []);
 
-  const handleDelete = async (id) => {
-    await fetch(`${API}/production-out/${id}`, {
-      method: "DELETE",
-    });
+  const loadProductionIn = async () => {
+    try {
+      const res = await getProductionIn();
+      setProductions(res.data);
+    } catch (err) {
+      console.log(err);
+    }
+  };
 
-    setRecords((prev) =>
-      prev.filter((r) => r.prod_out_id !== id)
-    );
+  const handleDelete = async (id) => {
+    try {
+      await deleteProductionOut(id);
+
+      setRecords((prev) => prev.filter((r) => r.prod_out_id !== id));
+    } catch (err) {
+      console.log(err);
+    }
+  };
+
+  const loadProductionOut = async () => {
+    try {
+      const res = await getProductionOut();
+      setRecords(res.data);
+    } catch (err) {
+      console.log(err);
+    }
   };
 
   return (
