@@ -1,32 +1,40 @@
 const db = require("../config/db");
 
+// ======================================================
+// GET ALL PRODUCTION OUT (FIXED: per product_type)
+// ======================================================
 const getProductionOut = async (req, res) => {
   try {
     const [rows] = await db.query(`
       SELECT
         po.prod_out_id,
         po.prod_in_id,
-        po.out_date,
-        po.remarks,
+        po.product_id,
         po.product_type,
         po.out_quantity,
+        po.out_date,
+        po.remarks,
         po.created_at,
-        pi.in_date,
-        pi.target_quantity,
 
-        -- ✅ ADD THIS (USED + REMAINING LOGIC)
+        pi.target_quantity,
+        pi.in_date,
+
+        -- USED QTY (SEPARATE BY PRODUCT TYPE)
         (
-          SELECT SUM(out_quantity)
+          SELECT COALESCE(SUM(out_quantity),0)
           FROM production_out
           WHERE prod_in_id = po.prod_in_id
+          AND product_type = po.product_type
         ) AS used_quantity,
 
+        -- REMAINING QTY (PER TYPE)
         (
           pi.target_quantity -
           (
-            SELECT SUM(out_quantity)
+            SELECT COALESCE(SUM(out_quantity),0)
             FROM production_out
             WHERE prod_in_id = po.prod_in_id
+            AND product_type = po.product_type
           )
         ) AS remaining_quantity
 
@@ -42,112 +50,234 @@ const getProductionOut = async (req, res) => {
   }
 };
 
+// ======================================================
+// CREATE PRODUCTION OUT (LABEL ONLY -> STOCK UPDATE)
+// ======================================================
 const createProductionOut = async (req, res) => {
+  const connection = await db.getConnection();
+
   try {
+    await connection.beginTransaction();
+
     const { prod_in_id, product_type, out_quantity, out_date, remarks } =
       req.body;
 
-    // 1. Get target
-    const [rows] = await db.query(
-      "SELECT target_quantity FROM production_in WHERE prod_in_id = ?",
+    // 1. GET PRODUCTION IN
+    const [rows] = await connection.query(
+      `SELECT product_id, target_quantity
+       FROM production_in
+       WHERE prod_in_id = ?`,
       [prod_in_id],
     );
 
     if (rows.length === 0) {
+      await connection.rollback();
       return res.status(404).json({ message: "Production IN not found" });
     }
 
+    const product_id = rows[0].product_id;
     const target = Number(rows[0].target_quantity);
 
-    // 2. Get already used quantity (IMPORTANT FIX)
-    const [usedRows] = await db.query(
-      "SELECT SUM(out_quantity) AS usedQty FROM production_out WHERE prod_in_id = ?",
-      [prod_in_id],
+    // 2. USED QTY (SEPARATE BY TYPE)
+    const [usedRows] = await connection.query(
+      `SELECT COALESCE(SUM(out_quantity),0) AS usedQty
+       FROM production_out
+       WHERE prod_in_id = ?
+       AND product_type = ?`,
+      [prod_in_id, product_type],
     );
 
     const usedQty = Number(usedRows[0].usedQty || 0);
 
-    // 3. Validate total
-    const newTotal = usedQty + Number(out_quantity);
-
-    if (newTotal > target) {
+    // 3. VALIDATION
+    if (usedQty + Number(out_quantity) > target) {
+      await connection.rollback();
       return res.status(400).json({
         message: `Limit exceeded! Remaining: ${target - usedQty}`,
       });
     }
 
-    // 4. Insert
-    await db.query(
+    // 4. INSERT PRODUCTION OUT
+    await connection.query(
       `INSERT INTO production_out
-      (prod_in_id, product_type, out_quantity, out_date, remarks)
-      VALUES (?, ?, ?, ?, ?)`,
-      [prod_in_id, product_type, out_quantity, out_date, remarks],
+      (prod_in_id, product_id, product_type, out_quantity, out_date, remarks)
+      VALUES (?, ?, ?, ?, ?, ?)`,
+      [prod_in_id, product_id, product_type, out_quantity, out_date, remarks],
     );
 
-    res.json({ success: true });
+    // 5. UPDATE FINISHED GOODS STOCK (ONLY LABEL = 1)
+    if (Number(product_type) === 1) {
+      const [stock] = await connection.query(
+        `SELECT * FROM finished_goods_stock WHERE product_id = ?`,
+        [product_id],
+      );
+
+      if (stock.length === 0) {
+        await connection.query(
+          `INSERT INTO finished_goods_stock
+           (product_id, out_quantity, current_balance)
+           VALUES (?, ?, ?)`,
+          [product_id, out_quantity, out_quantity],
+        );
+      } else {
+        await connection.query(
+          `UPDATE finished_goods_stock
+           SET
+             out_quantity = out_quantity + ?,
+             current_balance = current_balance + ?
+           WHERE product_id = ?`,
+          [out_quantity, out_quantity, product_id],
+        );
+      }
+    }
+
+    await connection.commit();
+
+    res.json({ success: true, message: "Production Out Created" });
   } catch (err) {
+    await connection.rollback();
     res.status(500).json({ message: err.message });
+  } finally {
+    connection.release();
   }
 };
 
+// ======================================================
+// UPDATE PRODUCTION OUT (FIXED STOCK REVERSE)
+// ======================================================
 const updateProductionOut = async (req, res) => {
+  const connection = await db.getConnection();
+
   try {
+    await connection.beginTransaction();
+
     const { id } = req.params;
 
     const { prod_in_id, product_type, out_quantity, out_date, remarks } =
       req.body;
 
-    // 1. Get target
-    const [rows] = await db.query(
-      "SELECT target_quantity FROM production_in WHERE prod_in_id = ?",
+    // 1. CURRENT RECORD
+    const [currentRows] = await connection.query(
+      `SELECT * FROM production_out WHERE prod_out_id = ?`,
+      [id],
+    );
+
+    if (currentRows.length === 0) {
+      await connection.rollback();
+      return res.status(404).json({ message: "Not found" });
+    }
+
+    const current = currentRows[0];
+
+    // 2. PRODUCTION IN
+    const [rows] = await connection.query(
+      `SELECT product_id, target_quantity
+       FROM production_in
+       WHERE prod_in_id = ?`,
       [prod_in_id],
     );
 
+    const product_id = rows[0].product_id;
     const target = Number(rows[0].target_quantity);
 
-    // 2. Get used excluding current record
-    const [usedRows] = await db.query(
-      `SELECT SUM(out_quantity) AS usedQty
+    // 3. USED QTY (EXCLUDE CURRENT)
+    const [usedRows] = await connection.query(
+      `SELECT COALESCE(SUM(out_quantity),0) AS usedQty
        FROM production_out
-       WHERE prod_in_id = ? AND prod_out_id != ?`,
-      [prod_in_id, id],
+       WHERE prod_in_id = ?
+       AND product_type = ?
+       AND prod_out_id != ?`,
+      [prod_in_id, product_type, id],
     );
 
     const usedQty = Number(usedRows[0].usedQty || 0);
 
-    // 3. Validate
-    const newTotal = usedQty + Number(out_quantity);
-
-    if (newTotal > target) {
+    if (usedQty + Number(out_quantity) > target) {
+      await connection.rollback();
       return res.status(400).json({
         message: `Limit exceeded! Remaining: ${target - usedQty}`,
       });
     }
 
-    // 4. Update
-    await db.query(
+    // 4. REVERSE OLD STOCK (if old was label)
+    if (Number(current.product_type) === 1) {
+      await connection.query(
+        `UPDATE finished_goods_stock
+         SET
+           out_quantity = out_quantity - ?,
+           current_balance = current_balance - ?
+         WHERE product_id = ?`,
+        [current.out_quantity, current.out_quantity, current.product_id],
+      );
+    }
+
+    // 5. UPDATE PRODUCTION OUT
+    await connection.query(
       `UPDATE production_out
        SET
-         prod_in_id=?,
-         out_date=?,
-         remarks=?,
-         product_type=?,
-         out_quantity=?
-       WHERE prod_out_id=?`,
-      [prod_in_id, out_date, remarks, product_type, out_quantity, id],
+         prod_in_id = ?,
+         product_id = ?,
+         product_type = ?,
+         out_quantity = ?,
+         out_date = ?,
+         remarks = ?
+       WHERE prod_out_id = ?`,
+      [
+        prod_in_id,
+        product_id,
+        product_type,
+        out_quantity,
+        out_date,
+        remarks,
+        id,
+      ],
     );
 
-    res.json({ success: true });
+    // 6. APPLY NEW STOCK (if label)
+    if (Number(product_type) === 1) {
+      const [stock] = await connection.query(
+        `SELECT * FROM finished_goods_stock WHERE product_id = ?`,
+        [product_id],
+      );
+
+      if (stock.length === 0) {
+        await connection.query(
+          `INSERT INTO finished_goods_stock
+           (product_id, out_quantity, current_balance)
+           VALUES (?, ?, ?)`,
+          [product_id, out_quantity, out_quantity],
+        );
+      } else {
+        await connection.query(
+          `UPDATE finished_goods_stock
+           SET
+             out_quantity = out_quantity + ?,
+             current_balance = current_balance + ?
+           WHERE product_id = ?`,
+          [out_quantity, out_quantity, product_id],
+        );
+      }
+    }
+
+    await connection.commit();
+
+    res.json({ success: true, message: "Updated Successfully" });
   } catch (err) {
+    await connection.rollback();
     res.status(500).json({ message: err.message });
+  } finally {
+    connection.release();
   }
 };
 
+// ======================================================
+// DELETE
+// ======================================================
 const deleteProductionOut = async (req, res) => {
   try {
     const { id } = req.params;
 
-    await db.query(`DELETE FROM production_out WHERE prod_out_id=?`, [id]);
+    await db.query(`DELETE FROM production_out WHERE prod_out_id = ?`, [id]);
 
     res.json({ success: true });
   } catch (err) {

@@ -34,6 +34,7 @@ const rawMaterialStockRoutes = require("./routes/rawMaterialStockRoutes");
 const productionStatusRoutes = require("./routes/productionStatusRoutes");
 const userRoutes = require("./routes/userRoutes");
 const productRoutes = require("./routes/productRoutes");
+const finishedGoodsStockRoutes = require("./routes/finishedGoodsStockRoutes");
 
 // Base route
 app.get("/", (req, res) => {
@@ -56,6 +57,7 @@ app.use("/api/raw-material-stock", rawMaterialStockRoutes);
 app.use("/api/production-status", productionStatusRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/products", productRoutes);
+app.use("/api/finished-goods-stock", finishedGoodsStockRoutes);
 
 // ERROR HANDLING
 
