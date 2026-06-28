@@ -1,5 +1,10 @@
 const db = require("../config/db");
 
+//
+// ======================================================
+// GET ALL PRODUCTION IN (FILTER: ONLY AVAILABLE STOCK)
+// ======================================================
+//
 const getProductionIn = async (req, res) => {
   try {
     const [rows] = await db.query(`
@@ -8,17 +13,39 @@ const getProductionIn = async (req, res) => {
         s.shift_name,
         s.start_time,
         s.end_time,
-        u.username AS operator_name
+        u.username AS operator_name,
+
+        -- TOTAL USED
+        COALESCE((
+          SELECT SUM(po.out_quantity)
+          FROM production_out po
+          WHERE po.prod_in_id = pi.prod_in_id
+        ), 0) AS used_quantity,
+
+        -- REMAINING
+        (
+          pi.target_quantity -
+          COALESCE((
+            SELECT SUM(po.out_quantity)
+            FROM production_out po
+            WHERE po.prod_in_id = pi.prod_in_id
+          ), 0)
+        ) AS remaining_quantity
+
       FROM production_in pi
       LEFT JOIN shift s ON pi.shift_id = s.shift_id
       LEFT JOIN users u ON pi.operator_id = u.user_id
+
       WHERE pi.is_active = 1
+
+      HAVING remaining_quantity > 0
+
       ORDER BY pi.prod_in_id DESC
     `);
 
     res.status(200).json(rows);
   } catch (error) {
-    console.error("getProductionInById ERROR:", error);
+    console.error("getProductionIn ERROR:", error);
 
     res.status(500).json({
       success: false,
@@ -29,7 +56,9 @@ const getProductionIn = async (req, res) => {
 };
 
 //
-// GET SINGLE PRODUCTION IN (with details)
+// ======================================================
+// GET SINGLE PRODUCTION IN
+// ======================================================
 //
 const getProductionInById = async (req, res) => {
   try {
@@ -49,18 +78,18 @@ const getProductionInById = async (req, res) => {
 
     const [details] = await db.query(
       `
-    SELECT 
-    pd.*,
-    rm.material_name,
-    rm.unit,
-    rm.unit_price,
-    rm.material_type_id,
-    rm.material_size_id
-  FROM production_in_detail pd
-  LEFT JOIN raw_material rm 
-    ON pd.material_id = rm.material_id
-  WHERE pd.prod_in_id = ?
-  `,
+      SELECT 
+        pd.*,
+        rm.material_name,
+        rm.unit,
+        rm.unit_price,
+        rm.material_type_id,
+        rm.material_size_id
+      FROM production_in_detail pd
+      LEFT JOIN raw_material rm 
+        ON pd.material_id = rm.material_id
+      WHERE pd.prod_in_id = ?
+      `,
       [id],
     );
 
@@ -78,7 +107,9 @@ const getProductionInById = async (req, res) => {
 };
 
 //
-// CREATE PRODUCTION IN + AUTO STOCK UPDATE
+// ======================================================
+// CREATE PRODUCTION IN + STOCK REDUCTION
+// ======================================================
 //
 const createProductionIn = async (req, res) => {
   const connection = await db.getConnection();
@@ -96,7 +127,6 @@ const createProductionIn = async (req, res) => {
       target_quantity,
     } = req.body;
 
-    // 1. Insert production header
     const [result] = await connection.query(
       `INSERT INTO production_in
       (in_date, shift_id, operator_id, remarks, product_id, target_quantity)
@@ -106,11 +136,9 @@ const createProductionIn = async (req, res) => {
 
     const prod_in_id = result.insertId;
 
-    // 2. Loop items
     for (let item of items) {
       const { material_id, quantity } = item;
 
-      // 3. Insert detail
       await connection.query(
         `INSERT INTO production_in_detail
         (prod_in_id, material_id, quantity)
@@ -118,7 +146,6 @@ const createProductionIn = async (req, res) => {
         [prod_in_id, material_id, quantity],
       );
 
-      // 4. CHECK STOCK
       const [stock] = await connection.query(
         `SELECT * FROM raw_material_stock WHERE material_id = ?`,
         [material_id],
@@ -134,7 +161,6 @@ const createProductionIn = async (req, res) => {
 
       const currentStock = stock[0].current_balance;
 
-      // 5. CHECK ENOUGH STOCK
       if (currentStock < quantity) {
         await connection.rollback();
         return res.status(400).json({
@@ -143,7 +169,6 @@ const createProductionIn = async (req, res) => {
         });
       }
 
-      // 6. REDUCE STOCK
       await connection.query(
         `UPDATE raw_material_stock
          SET total_issue_qty = total_issue_qty + ?,
@@ -157,7 +182,7 @@ const createProductionIn = async (req, res) => {
 
     res.status(201).json({
       success: true,
-      message: "Production created and stock updated successfully",
+      message: "Production created successfully",
       prod_in_id,
     });
   } catch (error) {
@@ -175,7 +200,9 @@ const createProductionIn = async (req, res) => {
 };
 
 //
-// DELETE PRODUCTION IN + REVERSE STOCK
+// ======================================================
+// DELETE PRODUCTION IN
+// ======================================================
 //
 const deleteProductionIn = async (req, res) => {
   const connection = await db.getConnection();
@@ -185,27 +212,15 @@ const deleteProductionIn = async (req, res) => {
 
     const { id } = req.params;
 
-    const [details] = await connection.query(
-      `SELECT * FROM production_in_detail WHERE prod_in_id = ?`,
-      [id],
-    );
-
-    if (details.length === 0) {
-      await connection.rollback();
-      return res.status(404).json({
-        success: false,
-        message: "Production not found",
-      });
-    }
-
     await connection.query(
       `DELETE FROM production_in_detail WHERE prod_in_id = ?`,
       [id],
     );
 
-    await connection.query(`DELETE FROM production_in WHERE prod_in_id = ?`, [
-      id,
-    ]);
+    await connection.query(
+      `DELETE FROM production_in WHERE prod_in_id = ?`,
+      [id],
+    );
 
     await connection.commit();
 
@@ -227,7 +242,11 @@ const deleteProductionIn = async (req, res) => {
   }
 };
 
-// UPDATE STATUS (SIMPLE FIX)
+//
+// ======================================================
+// STATUS UPDATE
+// ======================================================
+//
 const STATUS_FLOW = {
   PENDING: ["IN_PROGRESS", "CANCELLED"],
   IN_PROGRESS: ["COMPLETED", "CANCELLED"],
@@ -244,22 +263,22 @@ const updateProductionStatus = async (req, res) => {
     [id],
   );
 
-  if (!rows.length) return res.status(404).json({ message: "Not found" });
+  if (!rows.length) {
+    return res.status(404).json({ message: "Not found" });
+  }
 
   const current = rows[0].status;
 
-  const allowed = STATUS_FLOW[current]?.includes(status);
-
-  if (!allowed) {
+  if (!STATUS_FLOW[current]?.includes(status)) {
     return res.status(400).json({
       message: `Invalid transition: ${current} → ${status}`,
     });
   }
 
-  await db.query(`UPDATE production_in SET status = ? WHERE prod_in_id = ?`, [
-    status,
-    id,
-  ]);
+  await db.query(
+    `UPDATE production_in SET status = ? WHERE prod_in_id = ?`,
+    [status, id],
+  );
 
   res.json({ success: true });
 };
