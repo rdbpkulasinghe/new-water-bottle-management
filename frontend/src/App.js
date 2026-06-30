@@ -11,6 +11,8 @@ import Reports from "./pages/Reports";
 import RawMaterialIn from "./pages/RawMaterialIn";
 import RawMaterialStock from "./pages/RawMaterialStock";
 import User from "./pages/user";
+import Customer from "./pages/Customer";
+
 function App() {
   return (
     <BrowserRouter>
@@ -26,6 +28,7 @@ function App() {
         <Route path="/users" element={<User />} />
         <Route path="/raw-material-in" element={<RawMaterialIn />} />
         <Route path="/raw-material-stock" element={<RawMaterialStock />} />
+        <Route path="/customer" element={<Customer />} />
       </Routes>
     </BrowserRouter>
   );

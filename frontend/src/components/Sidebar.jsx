@@ -64,6 +64,11 @@ export default function Sidebar() {
       icon: <Truck size={20} />,
     },
     {
+      name: "Customer",
+      path: "/customer",
+      icon: <Truck size={20} />,
+    },
+    {
       name: "Reports",
       path: "/reports",
       icon: <FileText size={20} />,
