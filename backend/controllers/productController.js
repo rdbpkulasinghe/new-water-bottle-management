@@ -4,16 +4,17 @@ const db = require("../config/db");
 const getProducts = async (req, res) => {
   try {
     const [rows] = await db.query(`
-      SELECT *
-      FROM products
-      WHERE status = 1
-      ORDER BY product_id DESC
+      SELECT 
+        p.product_id,
+        p.product_name,
+        p.size
+      FROM products p
+      ORDER BY p.product_id DESC
     `);
 
     res.json(rows);
-  } catch (error) {
-    console.log(error);
-    res.status(500).json({ message: "Server Error" });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
   }
 };
 
