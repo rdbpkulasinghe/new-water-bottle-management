@@ -37,7 +37,9 @@ const productRoutes = require("./routes/productRoutes");
 const finishedGoodsStockRoutes = require("./routes/finishedGoodsStockRoutes");
 const distributionRoutes = require("./routes/distributionRoutes");
 const invoiceRoutes = require("./routes/invoiceRoutes");
+
 const authRoutes = require("./routes/authRoutes");
+const materialNamesRoutes = require("./routes/materialNamesRoutes");
 
 // Base route
 app.get("/", (req, res) => {
@@ -63,6 +65,7 @@ app.use("/api/products", productRoutes);
 app.use("/api/finished-goods-stock", finishedGoodsStockRoutes);
 app.use("/api/distribution", distributionRoutes);
 app.use("/api/invoices", invoiceRoutes);
+app.use("/api/material-names", materialNamesRoutes);
 
 //AUTH ROUTES
 app.use("/api/auth", authRoutes);

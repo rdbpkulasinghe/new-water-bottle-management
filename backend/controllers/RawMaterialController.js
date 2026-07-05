@@ -1,6 +1,5 @@
 const db = require("../config/db");
 
-// GET ALL MATERIALS
 const getMaterials = async (req, res) => {
   try {
     const [rows] = await db.query(`
@@ -8,11 +7,14 @@ const getMaterials = async (req, res) => {
         rm.*,
         s.supplier_name,
         mt.material_type_name,
-        ms.size_name
+        ms.size_name,
+        rm.material_name_id,
+        mn.material_name
       FROM raw_material rm
       LEFT JOIN supplier s ON rm.supplier_id = s.supplier_id
       LEFT JOIN material_type mt ON rm.material_type_id = mt.material_type_id
       LEFT JOIN material_size ms ON rm.material_size_id = ms.material_size_id
+      LEFT JOIN material_names mn ON rm.material_name_id = mn.material_name_id
       WHERE rm.is_active = 1
       ORDER BY rm.material_id DESC
     `);
@@ -63,7 +65,7 @@ const createMaterial = async (req, res) => {
       supplier_id,
       material_type_id,
       material_size_id,
-      material_name,
+      material_name_id,
       unit,
       unit_price,
     } = req.body;
@@ -74,7 +76,7 @@ const createMaterial = async (req, res) => {
         supplier_id,
         material_type_id,
         material_size_id,
-        material_name,
+        material_name_id,
         unit,
         unit_price,
         is_active
@@ -84,7 +86,7 @@ const createMaterial = async (req, res) => {
         supplier_id,
         material_type_id,
         material_size_id,
-        material_name,
+        material_name_id,
         unit,
         unit_price,
       ],
@@ -113,7 +115,7 @@ const updateMaterial = async (req, res) => {
       supplier_id,
       material_type_id,
       material_size_id,
-      material_name,
+      material_name_id,
       unit,
       unit_price,
     } = req.body;
@@ -124,7 +126,7 @@ const updateMaterial = async (req, res) => {
        supplier_id=?,
        material_type_id=?,
        material_size_id=?,
-       material_name=?,
+       material_name_id=?,
        unit=?,
        unit_price=?
        WHERE material_id=?`,
@@ -132,7 +134,7 @@ const updateMaterial = async (req, res) => {
         supplier_id,
         material_type_id,
         material_size_id,
-        material_name,
+        material_name_id,
         unit,
         unit_price,
         req.params.id,

@@ -29,3 +29,7 @@ export const getMaterialTypes = () => {
 export const getSizesByType = (typeId) => {
   return api.get(`/material-sizes/${typeId}`);
 };
+
+export const getMaterialNames = (typeId, sizeId) => {
+  return api.get(`/material-names?type_id=${typeId}&size_id=${sizeId}`);
+};
