@@ -1,7 +1,7 @@
 export default function MaterialTable({ materials, onEdit, onDelete }) {
   return (
     <div className="bg-white p-5 rounded-2xl shadow overflow-x-auto">
-      <table className="w-full">
+      <table className="w-full border-collapse">
         <thead>
           <tr className="border-b">
             <th className="p-3">Name</th>

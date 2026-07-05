@@ -4,6 +4,7 @@ import {
   updateMaterial,
   getMaterialTypes,
   getSizesByType,
+  getMaterialNames,
 } from "../../api/materialApi";
 
 export default function MaterialForm({
@@ -15,12 +16,13 @@ export default function MaterialForm({
 }) {
   const [types, setTypes] = useState([]);
   const [sizes, setSizes] = useState([]);
+  const [names, setNames] = useState([]);
 
   const [formData, setFormData] = useState({
     supplier_id: "",
     material_type_id: "",
     material_size_id: "",
-    material_name: "",
+    material_name_id: "",
     unit: "",
     unit_price: "",
   });
@@ -47,14 +49,29 @@ export default function MaterialForm({
     }
   }, [formData.material_type_id]);
 
-  // EDIT MODE
+useEffect(() => {
+  if (formData.material_type_id && formData.material_size_id) {
+    const loadNames = async () => {
+      const res = await getMaterialNames(
+        formData.material_type_id,
+        formData.material_size_id
+      );
+      setNames(res.data);
+    };
+
+    loadNames();
+  } else {
+    setNames([]);
+  }
+}, [formData.material_type_id, formData.material_size_id]);
+// LOAD NAMES
   useEffect(() => {
     if (editingMaterial) {
       setFormData({
         supplier_id: editingMaterial.supplier_id || "",
         material_type_id: editingMaterial.material_type_id || "",
         material_size_id: editingMaterial.material_size_id || "",
-        material_name: editingMaterial.material_name || "",
+        material_name_id: editingMaterial.material_name_id || "",
         unit: editingMaterial.unit || "",
         unit_price: editingMaterial.unit_price || "",
       });
@@ -132,14 +149,19 @@ export default function MaterialForm({
             ))}
           </select>
 
-          {/* NAME */}
-          <input
-            name="material_name"
-            placeholder="Material Name"
-            value={formData.material_name}
+          <select
+            name="material_name_id"
+            value={formData.material_name_id}
             onChange={handleChange}
             className="w-full border p-3 rounded-xl"
-          />
+          >
+            <option value="">Select Material Name</option>
+            {names.map((n) => (
+              <option key={n.material_name_id} value={n.material_name_id}>
+                {n.material_name}
+              </option>
+            ))}
+          </select>
 
              {/* UNIT */}
           <select

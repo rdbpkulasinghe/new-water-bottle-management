@@ -102,12 +102,13 @@ export default function SupplierForm({
             className="w-full border p-2 rounded"
           />
 
-          <textarea
+          <input
+            type="text"
             name="address"
             value={formData.address}
             onChange={handleChange}
+            placeholder="Address"
             className="w-full border p-2 rounded"
-            rows="3"
           />
 
           <select
