@@ -1,4 +1,4 @@
-import { api } from "./axios";
+import api from "./axios";
 
 // GET ALL
 export const getProductionIn = () => api.get("/production-in");

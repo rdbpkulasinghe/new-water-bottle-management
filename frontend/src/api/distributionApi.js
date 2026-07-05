@@ -1,4 +1,4 @@
-import { api } from "./axios";
+import api from "./axios";
 
 export const getDistributions = () => api.get("/distribution");
 export const createDistribution = (data) => api.post("/distribution", data);

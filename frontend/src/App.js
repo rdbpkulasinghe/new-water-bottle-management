@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 
 import Dashboard from "./pages/Dashboard";
 import Suppliers from "./pages/Suppliers";
@@ -13,22 +13,145 @@ import RawMaterialStock from "./pages/RawMaterialStock";
 import User from "./pages/user";
 import Customer from "./pages/Customer";
 
+import Login from "./pages/auth/Login";
+import ProtectedRoute from "./components/ProtectedRoute";
+
+// ADMIN
+import AdminDashboard from "./pages/admin/Dashboard";
+import AdminLayout from "./pages/admin/AdminLayout";
+
 function App() {
+  const isAuth = localStorage.getItem("token");
+
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<Dashboard />} />
-        <Route path="/suppliers" element={<Suppliers />} />
-        <Route path="/raw-materials" element={<RawMaterials />} />
-        <Route path="/production_In" element={<ProductionIn />} />
-        <Route path="/production_Out" element={<ProductionOut />} />
-        <Route path="/finished-goods" element={<FinishedGoods />} />
-        <Route path="/distribution" element={<Distribution />} />
-        <Route path="/reports" element={<Reports />} />
-        <Route path="/users" element={<User />} />
-        <Route path="/raw-material-in" element={<RawMaterialIn />} />
-        <Route path="/raw-material-stock" element={<RawMaterialStock />} />
-        <Route path="/customer" element={<Customer />} />
+        {/* LOGIN */}
+        <Route
+          path="/"
+          element={isAuth ? <Navigate to="/dashboard" /> : <Login />}
+        />
+
+        {/* PROTECTED ROUTES */}
+        <Route
+          path="/dashboard"
+          element={
+            <ProtectedRoute>
+              <Dashboard />
+            </ProtectedRoute>
+          }
+        />
+        {/* ADMIN DASHBOARD */}
+        <Route
+          path="/admin/dashboard"
+          element={
+            <AdminLayout>
+              <AdminDashboard />
+            </AdminLayout>
+          }
+        />
+
+        <Route
+          path="/suppliers"
+          element={
+            <ProtectedRoute>
+              <Suppliers />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/raw-materials"
+          element={
+            <ProtectedRoute>
+              <RawMaterials />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/production_In"
+          element={
+            <ProtectedRoute>
+              <ProductionIn />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/production_Out"
+          element={
+            <ProtectedRoute>
+              <ProductionOut />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/finished-goods"
+          element={
+            <ProtectedRoute>
+              <FinishedGoods />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/distribution"
+          element={
+            <ProtectedRoute>
+              <Distribution />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/reports"
+          element={
+            <ProtectedRoute>
+              <Reports />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/users"
+          element={
+            <ProtectedRoute>
+              <User />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/raw-material-in"
+          element={
+            <ProtectedRoute>
+              <RawMaterialIn />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/raw-material-stock"
+          element={
+            <ProtectedRoute>
+              <RawMaterialStock />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/customer"
+          element={
+            <ProtectedRoute>
+              <Customer />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* fallback */}
+        <Route path="*" element={<Navigate to="/" />} />
       </Routes>
     </BrowserRouter>
   );
