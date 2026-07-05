@@ -1,28 +1,30 @@
 const db = require("../config/db");
 
-// ======================================================
-// GET ALL RAW MATERIAL IN
-// ======================================================
-const getRawMaterialIn = async (req, res) => {
+    const getRawMaterialIn = async (req, res) => {
   try {
     const [rows] = await db.query(`
       SELECT 
         rmi.*,
-        rm.material_name,
+        mn.material_name,
         mt.material_type_name,
         ms.size_name,
         s.supplier_name
       FROM raw_material_in rmi
-      LEFT JOIN raw_material rm ON rmi.material_id = rm.material_id
-      LEFT JOIN material_type mt ON rm.material_type_id = mt.material_type_id
-      LEFT JOIN material_size ms ON rm.material_size_id = ms.material_size_id
-      LEFT JOIN supplier s ON rm.supplier_id = s.supplier_id
+      LEFT JOIN raw_material rm 
+        ON rmi.material_id = rm.material_id
+      LEFT JOIN material_names mn
+        ON rm.material_name_id = mn.material_name_id
+      LEFT JOIN material_type mt
+        ON rm.material_type_id = mt.material_type_id
+      LEFT JOIN material_size ms
+        ON rm.material_size_id = ms.material_size_id
+      LEFT JOIN supplier s 
+        ON rm.supplier_id = s.supplier_id
       ORDER BY rmi.raw_in_id DESC
     `);
 
     res.status(200).json(rows);
   } catch (error) {
-    console.log(error);
     res.status(500).json({
       success: false,
       message: "Failed to fetch raw material in",
@@ -31,25 +33,22 @@ const getRawMaterialIn = async (req, res) => {
   }
 };
 
-// ======================================================
-// CREATE RAW MATERIAL IN + STOCK UPDATE
-// ======================================================
 const createRawMaterialIn = async (req, res) => {
   const connection = await db.getConnection();
 
   try {
     await connection.beginTransaction();
 
-    const { material_id, in_date, quantity, unit_price, invoice_no } = req.body;
+const { material_id, supplier_id, in_date, quantity, unit_price, invoice_no } = req.body;
 
     const total_price = Number(quantity) * Number(unit_price);
 
     // 1. INSERT RAW MATERIAL IN
     const [result] = await connection.query(
       `INSERT INTO raw_material_in
-        (material_id, in_date, quantity, unit_price, total_price, invoice_no)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-      [material_id, in_date, quantity, unit_price, total_price, invoice_no],
+        (material_id, supplier_id, in_date, quantity, unit_price, total_price, invoice_no)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [material_id, supplier_id, in_date, quantity, unit_price, total_price, invoice_no],
     );
 
     // 2. STOCK CHECK
