@@ -28,15 +28,41 @@ const getProductionOut = async (req, res) => {
         ) AS used_quantity,
 
         -- REMAINING QTY (PER TYPE)
-        (
-          pi.target_quantity -
-          (
-            SELECT COALESCE(SUM(out_quantity),0)
-            FROM production_out
-            WHERE prod_in_id = po.prod_in_id
-            AND product_type = po.product_type
-          )
-        ) AS remaining_quantity
+       CASE
+
+-- LABEL REMAINING (Bottle filled waiting for label)
+WHEN po.product_type = 1 THEN
+(
+    (
+      SELECT COALESCE(SUM(out_quantity),0)
+      FROM production_out
+      WHERE prod_in_id = po.prod_in_id
+      AND product_type = 2
+    )
+    -
+    (
+      SELECT COALESCE(SUM(out_quantity),0)
+      FROM production_out
+      WHERE prod_in_id = po.prod_in_id
+      AND product_type = 1
+    )
+)
+
+-- BOTTLE REMAINING
+WHEN po.product_type = 2 THEN
+(
+    pi.target_quantity -
+    (
+      SELECT COALESCE(SUM(out_quantity),0)
+      FROM production_out
+      WHERE prod_in_id = po.prod_in_id
+      AND product_type = 2
+    )
+)
+
+ELSE 0
+
+END AS remaining_quantity
 
       FROM production_out po
       LEFT JOIN production_in pi
