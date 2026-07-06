@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { getUsers } from "../../api/userApi";
 import { getShifts } from "../../api/shiftApi";
-import { getMaterials } from "../../api/materialApi";
+import { getRawMaterialStock } from "../../api/rawMaterialStockApi";
 import { createProductionIn } from "../../api/productionApi";
 import { getProducts } from "../../api/productApi";
 
@@ -29,11 +29,11 @@ export default function ProductionForm({ setIsOpen, refresh }) {
   const loadData = async () => {
     try {
       const shiftRes = await getShifts();
-      const materialRes = await getMaterials();
+      const stockRes = await getRawMaterialStock();
       const userRes = await getUsers();
 
       setShifts(shiftRes.data);
-      setMaterials(materialRes.data);
+      setMaterials(stockRes.data);
       setUsers(userRes.data);
     } catch (err) {
       console.log("Load error:", err);
@@ -76,6 +76,65 @@ export default function ProductionForm({ setIsOpen, refresh }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+      if (!formData.in_date) {
+    window.alert("Please select date");
+    return;
+  }
+
+  if (!formData.shift_id) {
+    window.alert("Please select shift");
+    return;
+  }
+
+  if (!formData.operator_id) {
+    window.alert("Please select operator");
+    return;
+  }
+
+  if (!formData.product_id) {
+    window.alert("Please select product");
+    return;
+  }
+
+  if (!formData.target_quantity || Number(formData.target_quantity) <= 0) {
+    window.alert("Please enter target quantity");
+    return;
+  }
+
+
+  for (const item of items) {
+
+    if (!item.material_id) {
+      window.alert("Please select material");
+      return;
+    }
+
+    if (!item.quantity || Number(item.quantity) <= 0) {
+      window.alert("Please enter material quantity");
+      return;
+    }
+
+  }
+
+    // 🔥 ADD THIS HERE (BEFORE API CALL)
+    for (const item of items) {
+      const stock = materials.find(
+        (m) => m.material_id === Number(item.material_id),
+      );
+
+      if (!stock) continue;
+
+      const requestedQty = Number(item.quantity);
+      const availableQty = Number(stock.current_balance);
+
+      if (requestedQty > availableQty) {
+        alert(
+          `${stock.material_name} only has ${availableQty} ${stock.unit} in stock`,
+        );
+        return;
+      }
+    }
 
     try {
       await createProductionIn({
@@ -209,7 +268,7 @@ export default function ProductionForm({ setIsOpen, refresh }) {
                 <option value="">Material</option>
                 {materials.map((m) => (
                   <option key={m.material_id} value={m.material_id}>
-                    {m.material_name}
+                    {m.material_name} ({m.current_balance} {m.unit})
                   </option>
                 ))}
               </select>
