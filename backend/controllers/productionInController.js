@@ -76,22 +76,21 @@ const getProductionInById = async (req, res) => {
       });
     }
 
-    const [details] = await db.query(
-      `
-      SELECT 
-        pd.*,
-        rm.material_name,
-        rm.unit,
-        rm.unit_price,
-        rm.material_type_id,
-        rm.material_size_id
-      FROM production_in_detail pd
-      LEFT JOIN raw_material rm 
-        ON pd.material_id = rm.material_id
-      WHERE pd.prod_in_id = ?
-      `,
-      [id],
-    );
+ const [details] = await db.query(`
+  SELECT 
+    pd.*,
+    mn.material_name,
+    rm.unit,
+    rm.unit_price,
+    rm.material_type_id,
+    rm.material_size_id
+  FROM production_in_detail pd
+  LEFT JOIN raw_material rm 
+    ON pd.material_id = rm.material_id
+  LEFT JOIN material_names mn
+    ON rm.material_name_id = mn.material_name_id
+  WHERE pd.prod_in_id = ?
+`, [req.params.id]);
 
     res.status(200).json({
       header: header[0],

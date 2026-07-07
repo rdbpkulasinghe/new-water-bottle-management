@@ -4,7 +4,19 @@ const db = require("../config/db");
 const getUsers = async (req, res) => {
   try {
     const [rows] = await db.query(
-      "SELECT user_id, username, email, role, is_active, created_at FROM users ORDER BY user_id DESC"
+      `
+  SELECT 
+    users.user_id,
+    users.username,
+    users.email,
+    users.role_id,
+    roles.role_name,
+    users.is_active,
+    users.created_at
+  FROM users
+  LEFT JOIN roles ON users.role_id = roles.role_id
+  ORDER BY users.user_id DESC
+  `,
     );
 
     res.status(200).json(rows);
@@ -21,8 +33,20 @@ const getUsers = async (req, res) => {
 const getUserById = async (req, res) => {
   try {
     const [rows] = await db.query(
-      "SELECT user_id, username, email, role, is_active, created_at FROM users WHERE user_id = ?",
-      [req.params.id]
+      `
+SELECT 
+  users.user_id,
+  users.username,
+  users.email,
+  users.role_id,
+  roles.role_name,
+  users.is_active,
+  users.created_at
+FROM users
+LEFT JOIN roles ON users.role_id = roles.role_id
+WHERE users.user_id = ?
+`,
+      [req.params.id],
     );
 
     if (rows.length === 0) {
@@ -45,12 +69,15 @@ const getUserById = async (req, res) => {
 // CREATE USER
 const createUsers = async (req, res) => {
   try {
-    const { username, email, password, role } = req.body;
+    const { username, email, password, role_id, is_active } = req.body;
 
     const [result] = await db.query(
-      `INSERT INTO users (username, email, password, role)
-       VALUES (?, ?, ?, ?)`,
-      [username, email, password, role || "user"]
+      `
+      INSERT INTO users 
+      (username, email, password, role_id, is_active)
+      VALUES (?, ?, ?, ?, ?)
+      `,
+      [username, email, password, role_id, is_active],
     );
 
     res.status(201).json({
@@ -70,13 +97,13 @@ const createUsers = async (req, res) => {
 // UPDATE USER
 const updateUsers = async (req, res) => {
   try {
-    const { username, email, password, role, is_active } = req.body;
+    const { username, email, password, role_id, is_active } = req.body;
 
     const [result] = await db.query(
       `UPDATE users
-       SET username=?, email=?, password=?, role=?, is_active=?
+       SET username=?, email=?, password=?, role_id=?, is_active=?
        WHERE user_id=?`,
-      [username, email, password, role, is_active, req.params.id]
+      [username, email, password, role_id, is_active, req.params.id],
     );
 
     if (result.affectedRows === 0) {
@@ -104,7 +131,7 @@ const deleteUsers = async (req, res) => {
   try {
     const [result] = await db.query(
       "UPDATE users SET is_active = 0 WHERE user_id = ?",
-      [req.params.id]
+      [req.params.id],
     );
 
     if (result.affectedRows === 0) {
@@ -132,7 +159,7 @@ const restoreUsers = async (req, res) => {
   try {
     const [result] = await db.query(
       "UPDATE users SET is_active = 1 WHERE user_id = ?",
-      [req.params.id]
+      [req.params.id],
     );
 
     if (result.affectedRows === 0) {
