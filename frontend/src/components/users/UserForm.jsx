@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
+import { getRoles } from "../../api/roleApi";
 
 export default function UserForm({
   setIsOpen,
@@ -12,13 +13,14 @@ export default function UserForm({
     email: "",
     password: "",
     confirmPassword: "",
-    role: "user",
+    role_id: "",
     is_active: 1,
   });
 
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [error, setError] = useState("");
+  const [roles, setRoles] = useState([]);
 
   useEffect(() => {
     if (editingUser) {
@@ -27,7 +29,7 @@ export default function UserForm({
         email: editingUser.email || "",
         password: "",
         confirmPassword: "",
-        role: editingUser.role,
+        role_id: editingUser.role_id,
         is_active: Number(editingUser.is_active),
       });
     } else {
@@ -36,11 +38,24 @@ export default function UserForm({
         email: "",
         password: "",
         confirmPassword: "",
-        role: "user",
+        role_id: " ",
         is_active: 1,
       });
     }
   }, [editingUser]);
+
+  const loadRoles = async () => {
+    try {
+      const res = await getRoles();
+      setRoles(res.data);
+    } catch (err) {
+      console.log(err);
+    }
+  };
+
+  useEffect(() => {
+    loadRoles();
+  }, []);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -61,14 +76,14 @@ export default function UserForm({
       username: formData.username,
       email: formData.email,
       password: formData.password,
-      role: formData.role,
+      role_id: Number(formData.role_id),
       is_active: formData.is_active,
     };
 
     try {
-     const url = editingUser
-  ? `http://localhost:5001/api/users/${editingUser.user_id}`
-  : "http://localhost:5001/api/users";
+      const url = editingUser
+        ? `http://localhost:5001/api/users/${editingUser.user_id}`
+        : "http://localhost:5001/api/users";
 
       const method = editingUser ? "PUT" : "POST";
 
@@ -89,13 +104,11 @@ export default function UserForm({
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center">
       <div className="bg-white p-6 rounded-xl w-full max-w-lg">
-
         <h2 className="text-xl font-bold mb-4">
           {editingUser ? "Edit User" : "Add User"}
         </h2>
 
         <form onSubmit={handleSubmit} className="space-y-3">
-
           {/* Username */}
           <input
             name="username"
@@ -156,15 +169,19 @@ export default function UserForm({
             </button>
           </div>
 
-          {/* Role */}
           <select
-            name="role"
-            value={formData.role}
+            name="role_id"
+            value={formData.role_id}
             onChange={handleChange}
             className="w-full border p-2 rounded"
           >
-            <option value="user">User</option>
-            <option value="admin">Admin</option>
+            <option value="">Select Role</option>
+
+            {roles.map((role) => (
+              <option key={role.role_id} value={role.role_id}>
+                {role.role_name}
+              </option>
+            ))}
           </select>
 
           {/* Status */}
@@ -179,9 +196,7 @@ export default function UserForm({
           </select>
 
           {/* Error */}
-          {error && (
-            <p className="text-red-600 text-sm">{error}</p>
-          )}
+          {error && <p className="text-red-600 text-sm">{error}</p>}
 
           {/* Buttons */}
           <div className="flex justify-end gap-2 pt-2">
@@ -203,7 +218,6 @@ export default function UserForm({
               {editingUser ? "Update" : "Save"}
             </button>
           </div>
-
         </form>
       </div>
     </div>

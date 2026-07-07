@@ -2,7 +2,6 @@ export default function UserTable({ users, onEdit, onDelete }) {
   return (
     <div className="overflow-x-auto bg-white rounded-xl shadow">
       <table className="w-full border-collapse">
-
         {/* HEADER */}
         <thead>
           <tr className="bg-gray-100">
@@ -20,38 +19,32 @@ export default function UserTable({ users, onEdit, onDelete }) {
         <tbody>
           {users.map((user) => (
             <tr key={user.user_id} className="border-t">
-
               <td className="p-3">{user.user_id}</td>
 
-              <td className="p-3 font-medium">
-                {user.username}
-              </td>
+              <td className="p-3 font-medium">{user.username}</td>
 
+              <td className="p-3">{user.email || "-"}</td>
               <td className="p-3">
-                {user.email || "-"}
-              </td>
+                {user.role_name === "Admin" && (
+                  <span className="text-blue-600 font-semibold">Admin</span>
+                )}
 
-              <td className="p-3">
-                {user.role === "admin" ? (
-                  <span className="text-blue-600 font-semibold">
-                    Admin
+                {user.role_name === "Operator" && (
+                  <span className="text-purple-600 font-semibold">
+                    Operator
                   </span>
-                ) : (
-                  <span className="text-gray-600 font-semibold">
-                    User
-                  </span>
+                )}
+
+                {user.role_name === "Employee" && (
+                  <span className="text-gray-600 font-semibold">Employee</span>
                 )}
               </td>
 
               <td className="p-3">
                 {user.is_active ? (
-                  <span className="text-green-600 font-semibold">
-                    Active
-                  </span>
+                  <span className="text-green-600 font-semibold">Active</span>
                 ) : (
-                  <span className="text-red-600 font-semibold">
-                    Inactive
-                  </span>
+                  <span className="text-red-600 font-semibold">Inactive</span>
                 )}
               </td>
 
@@ -63,7 +56,6 @@ export default function UserTable({ users, onEdit, onDelete }) {
 
               {/* ACTIONS */}
               <td className="p-3 text-center">
-
                 <button
                   onClick={() => onEdit(user)}
                   className="bg-yellow-500 text-white px-3 py-1 rounded mr-2 hover:bg-yellow-600"
@@ -77,9 +69,7 @@ export default function UserTable({ users, onEdit, onDelete }) {
                 >
                   Delete
                 </button>
-
               </td>
-
             </tr>
           ))}
 
@@ -92,7 +82,6 @@ export default function UserTable({ users, onEdit, onDelete }) {
             </tr>
           )}
         </tbody>
-
       </table>
     </div>
   );

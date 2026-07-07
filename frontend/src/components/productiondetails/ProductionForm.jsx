@@ -77,45 +77,42 @@ export default function ProductionForm({ setIsOpen, refresh }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-      if (!formData.in_date) {
-    window.alert("Please select date");
-    return;
-  }
-
-  if (!formData.shift_id) {
-    window.alert("Please select shift");
-    return;
-  }
-
-  if (!formData.operator_id) {
-    window.alert("Please select operator");
-    return;
-  }
-
-  if (!formData.product_id) {
-    window.alert("Please select product");
-    return;
-  }
-
-  if (!formData.target_quantity || Number(formData.target_quantity) <= 0) {
-    window.alert("Please enter target quantity");
-    return;
-  }
-
-
-  for (const item of items) {
-
-    if (!item.material_id) {
-      window.alert("Please select material");
+    if (!formData.in_date) {
+      window.alert("Please select date");
       return;
     }
 
-    if (!item.quantity || Number(item.quantity) <= 0) {
-      window.alert("Please enter material quantity");
+    if (!formData.shift_id) {
+      window.alert("Please select shift");
       return;
     }
 
-  }
+    if (!formData.operator_id) {
+      window.alert("Please select operator");
+      return;
+    }
+
+    if (!formData.product_id) {
+      window.alert("Please select product");
+      return;
+    }
+
+    if (!formData.target_quantity || Number(formData.target_quantity) <= 0) {
+      window.alert("Please enter target quantity");
+      return;
+    }
+
+    for (const item of items) {
+      if (!item.material_id) {
+        window.alert("Please select material");
+        return;
+      }
+
+      if (!item.quantity || Number(item.quantity) <= 0) {
+        window.alert("Please enter material quantity");
+        return;
+      }
+    }
 
     // 🔥 ADD THIS HERE (BEFORE API CALL)
     for (const item of items) {
@@ -199,11 +196,14 @@ export default function ProductionForm({ setIsOpen, refresh }) {
             className="w-full border p-2 rounded"
           >
             <option value="">Select Operator</option>
-            {users.map((u) => (
-              <option key={u.user_id} value={u.user_id}>
-                {u.username}
-              </option>
-            ))}
+
+            {users
+              .filter((u) => u.role_id === 3)
+              .map((u) => (
+                <option key={u.user_id} value={u.user_id}>
+                  {u.username}
+                </option>
+              ))}
           </select>
 
           {/* REMARKS */}

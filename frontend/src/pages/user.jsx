@@ -10,6 +10,7 @@ export default function User() {
   const [isOpen, setIsOpen] = useState(false);
   const [editingUser, setEditingUser] = useState(null);
 
+  // LOAD USERS
   const loadUsers = async () => {
     try {
       const res = await getUsers();
@@ -23,7 +24,14 @@ export default function User() {
     loadUsers();
   }, []);
 
+  // DELETE USER
   const handleDelete = async (id) => {
+    const confirmDelete = window.confirm(
+      "Are you sure you want to delete this user?"
+    );
+
+    if (!confirmDelete) return;
+
     try {
       await deleteUser(id);
       loadUsers();
@@ -32,31 +40,45 @@ export default function User() {
     }
   };
 
+
+  // EDIT USER
+  const handleEdit = (user) => {
+    setEditingUser(user);
+    setIsOpen(true);
+  };
+
+
+  // ADD USER BUTTON
+  const handleAdd = () => {
+    setEditingUser(null);
+    setIsOpen(true);
+  };
+
+
   return (
     <MainLayout>
       <div className="p-6">
+
         <div className="flex justify-between mb-4">
-          <h2 className="text-2xl font-bold">Users</h2>
+          <h2 className="text-2xl font-bold">
+            Users
+          </h2>
 
           <button
-            onClick={() => {
-              setEditingUser(null);
-              setIsOpen(true);
-            }}
+            onClick={handleAdd}
             className="bg-blue-900 text-white px-4 py-2 rounded-xl"
           >
             Add User
           </button>
         </div>
 
+
         <UserTable
           users={users}
-          onEdit={(user) => {
-            setEditingUser(user);
-            setIsOpen(true);
-          }}
+          onEdit={handleEdit}
           onDelete={handleDelete}
         />
+
 
         {isOpen && (
           <UserForm
@@ -66,6 +88,7 @@ export default function User() {
             refresh={loadUsers}
           />
         )}
+
       </div>
     </MainLayout>
   );
