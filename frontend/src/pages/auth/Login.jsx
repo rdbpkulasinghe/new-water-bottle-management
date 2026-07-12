@@ -20,7 +20,7 @@ export default function Login() {
       localStorage.setItem("user", JSON.stringify(user));
 
       // role based navigation
-      if (user.role === "admin") {
+      if (user.role_id === 1) {
         navigate("/admin/dashboard");
       } else {
         navigate("/dashboard");
