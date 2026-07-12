@@ -1,8 +1,5 @@
 const db = require("../config/db");
 
-// ======================================================
-// GET ALL PRODUCTION OUT (FIXED: per product_type)
-// ======================================================
 const getProductionOut = async (req, res) => {
   try {
     const [rows] = await db.query(`
@@ -25,57 +22,65 @@ const getProductionOut = async (req, res) => {
           FROM production_out
           WHERE prod_in_id = po.prod_in_id
           AND product_type = po.product_type
+          AND is_active = 1
         ) AS used_quantity,
 
+
         -- REMAINING QTY (PER TYPE)
-       CASE
+        CASE
 
--- LABEL REMAINING (Bottle filled waiting for label)
-WHEN po.product_type = 1 THEN
-(
-    (
-      SELECT COALESCE(SUM(out_quantity),0)
-      FROM production_out
-      WHERE prod_in_id = po.prod_in_id
-      AND product_type = 2
-    )
-    -
-    (
-      SELECT COALESCE(SUM(out_quantity),0)
-      FROM production_out
-      WHERE prod_in_id = po.prod_in_id
-      AND product_type = 1
-    )
-)
+        -- LABEL REMAINING
+        WHEN po.product_type = 1 THEN
+        (
+            (
+              SELECT COALESCE(SUM(out_quantity),0)
+              FROM production_out
+              WHERE prod_in_id = po.prod_in_id
+              AND product_type = 2
+              AND is_active = 1
+            )
+            -
+            (
+              SELECT COALESCE(SUM(out_quantity),0)
+              FROM production_out
+              WHERE prod_in_id = po.prod_in_id
+              AND product_type = 1
+              AND is_active = 1
+            )
+        )
 
--- BOTTLE REMAINING
-WHEN po.product_type = 2 THEN
-(
-    pi.target_quantity -
-    (
-      SELECT COALESCE(SUM(out_quantity),0)
-      FROM production_out
-      WHERE prod_in_id = po.prod_in_id
-      AND product_type = 2
-    )
-)
 
-ELSE 0
+        -- BOTTLE REMAINING
+        WHEN po.product_type = 2 THEN
+        (
+            pi.target_quantity -
+            (
+              SELECT COALESCE(SUM(out_quantity),0)
+              FROM production_out
+              WHERE prod_in_id = po.prod_in_id
+              AND product_type = 2
+              AND is_active = 1
+            )
+        )
 
-END AS remaining_quantity
 
+        ELSE 0
+
+        END AS remaining_quantity
       FROM production_out po
       LEFT JOIN production_in pi
         ON po.prod_in_id = pi.prod_in_id
+      WHERE po.is_active = 1
       ORDER BY po.prod_out_id DESC
     `);
 
     res.json(rows);
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    res.status(500).json({
+      message: err.message,
+    });
   }
 };
-
 // ======================================================
 // CREATE PRODUCTION OUT (LABEL ONLY -> STOCK UPDATE)
 // ======================================================
@@ -296,18 +301,34 @@ const updateProductionOut = async (req, res) => {
   }
 };
 
-// ======================================================
-// DELETE
-// ======================================================
 const deleteProductionOut = async (req, res) => {
   try {
     const { id } = req.params;
 
-    await db.query(`DELETE FROM production_out WHERE prod_out_id = ?`, [id]);
+    const [result] = await db.query(
+      "UPDATE production_out SET is_active = 0 WHERE prod_out_id = ?",
+      [id],
+    );
 
-    res.json({ success: true });
-  } catch (err) {
-    res.status(500).json({ message: err.message });
+    if (result.affectedRows === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Production out not found",
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "Production out deleted successfully",
+    });
+  } catch (error) {
+    console.log(error);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to delete production out",
+      error: error.message,
+    });
   }
 };
 
