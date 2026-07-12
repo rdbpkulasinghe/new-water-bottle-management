@@ -4,12 +4,15 @@ import ProductionOutForm from "../components/productiondetails/ProductionOutForm
 import ProductionOutTable from "../components/productiondetails/ProductionOutTable";
 import { getProductionOut, deleteProductionOut } from "../api/productionOutApi";
 import { getProductionIn } from "../api/productionApi";
+import Pagination from "../components/Pagination";
 
 export default function ProductionOut() {
   const [records, setRecords] = useState([]);
   const [productions, setProductions] = useState([]);
   const [isOpen, setIsOpen] = useState(false);
   const [editingRecord, setEditingRecord] = useState(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const rowsPerPage = 10;
 
   useEffect(() => {
     loadProductionOut();
@@ -24,6 +27,13 @@ export default function ProductionOut() {
       console.log(err);
     }
   };
+  
+  const totalPages = Math.ceil(records.length / rowsPerPage);
+
+  const currentRecords = records.slice(
+    (currentPage - 1) * rowsPerPage,
+    currentPage * rowsPerPage,
+  );
 
   const handleDelete = async (id) => {
     try {
@@ -61,11 +71,17 @@ export default function ProductionOut() {
       </div>
 
       <ProductionOutTable
-        records={records}
+        records={currentRecords}
         handleDelete={handleDelete}
         setEditingRecord={setEditingRecord}
         setIsOpen={setIsOpen}
       />
+
+      <Pagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          onPageChange={setCurrentPage}
+        />
 
       {isOpen && (
         <ProductionOutForm

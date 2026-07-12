@@ -3,9 +3,13 @@ import { useEffect, useState } from "react";
 import MainLayout from "../layouts/MainLayout";
 
 import { getRawMaterialStock } from "../api/rawMaterialStockApi";
+import Pagination from "../components/Pagination";
 
 export default function RawMaterialStock() {
   const [stocks, setStocks] = useState([]);
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const rowsPerPage = 10;
 
   const loadStocks = async () => {
     try {
@@ -15,6 +19,13 @@ export default function RawMaterialStock() {
       console.log(error);
     }
   };
+
+  const totalPages = Math.ceil(stocks.length / rowsPerPage);
+
+  const currentStocks = stocks.slice(
+    (currentPage - 1) * rowsPerPage,
+    currentPage * rowsPerPage,
+  );
 
   useEffect(() => {
     loadStocks();
@@ -47,7 +58,7 @@ export default function RawMaterialStock() {
                   </td>
                 </tr>
               ) : (
-                stocks.map((stock) => (
+                currentStocks.map((stock) => (
                   <tr
                     key={stock.stock_id}
                     className="border-b hover:bg-gray-50"
@@ -84,6 +95,11 @@ export default function RawMaterialStock() {
               )}
             </tbody>
           </table>
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            onPageChange={setCurrentPage}
+          />
         </div>
       </div>
     </MainLayout>

@@ -6,6 +6,7 @@ import MaterialForm from "../components/raw-materials/MaterialForm";
 import MainLayout from "../layouts/MainLayout";
 
 import { getSuppliers } from "../api/supplierApi";
+import Pagination from "../components/Pagination";
 
 export default function RawMaterial() {
   const [materials, setMaterials] = useState([]);
@@ -13,10 +14,20 @@ export default function RawMaterial() {
   const [isOpen, setIsOpen] = useState(false);
   const [editingMaterial, setEditingMaterial] = useState(null);
 
+  const [currentPage, setCurrentPage] = useState(1);
+  const rowsPerPage = 10;
+
   const loadMaterials = async () => {
     const res = await getMaterials();
     setMaterials(res.data);
   };
+
+  const totalPages = Math.ceil(materials.length / rowsPerPage);
+
+  const currentMaterials = materials.slice(
+    (currentPage - 1) * rowsPerPage,
+    currentPage * rowsPerPage,
+  );
 
   const loadSuppliers = async () => {
     const res = await getSuppliers();
@@ -48,12 +59,18 @@ export default function RawMaterial() {
         </div>
 
         <MaterialTable
-          materials={materials}
+          materials={currentMaterials}
           onEdit={(m) => {
             setEditingMaterial(m);
             setIsOpen(true);
           }}
           onDelete={handleDelete}
+        />
+
+        <Pagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          onPageChange={setCurrentPage}
         />
 
         {isOpen && (

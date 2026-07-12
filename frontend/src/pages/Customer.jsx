@@ -2,13 +2,16 @@ import { useEffect, useState } from "react";
 import MainLayout from "../layouts/MainLayout";
 import CustomerForm from "../components/customer/CustomerForm";
 import CustomerTable from "../components/customer/CustomerTable";
-
+import Pagination from "../components/Pagination";
 import { getCustomers, deleteCustomer } from "../api/customerApi";
 
 export default function Customer() {
   const [customers, setCustomers] = useState([]);
   const [isOpen, setIsOpen] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState(null);
+  const [currentPage, setCurrentPage] = useState(1);
+
+  const rowsPerPage = 10;
 
   useEffect(() => {
     loadCustomers();
@@ -22,6 +25,13 @@ export default function Customer() {
       console.log(err);
     }
   };
+
+  const totalPages = Math.ceil(customers.length / rowsPerPage);
+
+  const currentCustomers = customers.slice(
+    (currentPage - 1) * rowsPerPage,
+    currentPage * rowsPerPage,
+  );
 
   const handleDelete = async (id) => {
     if (!window.confirm("Delete this customer?")) return;
@@ -52,10 +62,16 @@ export default function Customer() {
       </div>
 
       <CustomerTable
-        customers={customers}
+        customers={currentCustomers}
         handleDelete={handleDelete}
         setEditingCustomer={setEditingCustomer}
         setIsOpen={setIsOpen}
+      />
+
+      <Pagination
+        currentPage={currentPage}
+        totalPages={totalPages}
+        onPageChange={setCurrentPage}
       />
 
       {isOpen && (

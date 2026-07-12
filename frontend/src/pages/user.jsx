@@ -4,11 +4,14 @@ import { getUsers, deleteUser } from "../api/userApi";
 import UserTable from "../components/users/UserTable";
 import UserForm from "../components/users/UserForm";
 import MainLayout from "../layouts/MainLayout";
+import Pagination from "../components/Pagination";
 
 export default function User() {
   const [users, setUsers] = useState([]);
   const [isOpen, setIsOpen] = useState(false);
   const [editingUser, setEditingUser] = useState(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const rowsPerPage = 10;
 
   // LOAD USERS
   const loadUsers = async () => {
@@ -19,6 +22,13 @@ export default function User() {
       console.error("Error loading users:", error);
     }
   };
+
+  const totalPages = Math.ceil(users.length / rowsPerPage);
+
+  const currentUser = users.slice(
+    (currentPage - 1) * rowsPerPage,
+    currentPage * rowsPerPage,
+  );
 
   useEffect(() => {
     loadUsers();
@@ -66,7 +76,17 @@ export default function User() {
           </button>
         </div>
 
-        <UserTable users={users} onEdit={handleEdit} onDelete={handleDelete} />
+        <UserTable
+          users={currentUser}
+          onEdit={handleEdit}
+          onDelete={handleDelete}
+        />
+
+        <Pagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          onPageChange={setCurrentPage}
+        />
 
         {isOpen && (
           <UserForm

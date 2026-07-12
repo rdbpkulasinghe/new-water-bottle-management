@@ -11,17 +11,28 @@ import {
   getProductionInById,
 } from "../api/productionApi";
 
+import Pagination from "../components/Pagination";
+
 export default function ProductionIn() {
   const [productions, setProductions] = useState([]);
   const [isOpen, setIsOpen] = useState(false);
   const [selectedProduction, setSelectedProduction] = useState(null);
   const [isViewOpen, setIsViewOpen] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
 
-  // LOAD TABLE DATA
+  const rowsPerPage = 10;
+
   const loadData = async () => {
     const res = await getProductionIn();
     setProductions(res.data);
   };
+
+  const totalPages = Math.ceil(productions.length / rowsPerPage);
+
+  const currentProductions = productions.slice(
+    (currentPage - 1) * rowsPerPage,
+    currentPage * rowsPerPage,
+  );
 
   useEffect(() => {
     loadData();
@@ -66,11 +77,17 @@ export default function ProductionIn() {
 
       {/* TABLE */}
       <ProductionTable
-        productions={productions}
+        productions={currentProductions}
         handleDelete={handleDelete}
         handleStatusChange={handleStatusChange}
         handleView={handleView}
       />
+
+        <Pagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          onPageChange={setCurrentPage}
+        />
 
       {/* ADD FORM */}
       {isOpen && <ProductionForm setIsOpen={setIsOpen} refresh={loadData} />}
