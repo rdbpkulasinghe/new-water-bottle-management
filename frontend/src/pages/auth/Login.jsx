@@ -22,7 +22,7 @@ export default function Login() {
       // role based navigation
       if (user.role_id === 1) {
         navigate("/admin/dashboard");
-      } else {
+      } else if (user.role_id === 2) {
         navigate("/dashboard");
       }
     } catch (err) {

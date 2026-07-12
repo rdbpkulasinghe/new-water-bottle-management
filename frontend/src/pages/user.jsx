@@ -27,7 +27,7 @@ export default function User() {
   // DELETE USER
   const handleDelete = async (id) => {
     const confirmDelete = window.confirm(
-      "Are you sure you want to delete this user?"
+      "Are you sure you want to delete this user?",
     );
 
     if (!confirmDelete) return;
@@ -40,13 +40,11 @@ export default function User() {
     }
   };
 
-
   // EDIT USER
   const handleEdit = (user) => {
     setEditingUser(user);
     setIsOpen(true);
   };
-
 
   // ADD USER BUTTON
   const handleAdd = () => {
@@ -54,15 +52,11 @@ export default function User() {
     setIsOpen(true);
   };
 
-
   return (
     <MainLayout>
       <div className="p-6">
-
         <div className="flex justify-between mb-4">
-          <h2 className="text-2xl font-bold">
-            Users
-          </h2>
+          <h2 className="text-2xl font-bold">Users</h2>
 
           <button
             onClick={handleAdd}
@@ -72,13 +66,7 @@ export default function User() {
           </button>
         </div>
 
-
-        <UserTable
-          users={users}
-          onEdit={handleEdit}
-          onDelete={handleDelete}
-        />
-
+        <UserTable users={users} onEdit={handleEdit} onDelete={handleDelete} />
 
         {isOpen && (
           <UserForm
@@ -88,7 +76,6 @@ export default function User() {
             refresh={loadUsers}
           />
         )}
-
       </div>
     </MainLayout>
   );

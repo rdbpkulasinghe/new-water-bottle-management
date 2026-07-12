@@ -19,6 +19,7 @@ import ProtectedRoute from "./components/ProtectedRoute";
 // ADMIN
 import AdminDashboard from "./pages/admin/Dashboard";
 import AdminLayout from "./pages/admin/AdminLayout";
+import AdminRoute from "./routes/AdminRoute";
 
 function App() {
   const isAuth = localStorage.getItem("token");
@@ -45,9 +46,11 @@ function App() {
         <Route
           path="/admin/dashboard"
           element={
-            <AdminLayout>
-              <AdminDashboard />
-            </AdminLayout>
+            <AdminRoute>
+              <AdminLayout>
+                <AdminDashboard />
+              </AdminLayout>
+            </AdminRoute>
           }
         />
 
