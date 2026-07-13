@@ -12,6 +12,7 @@ export default function Login() {
 
     try {
       const res = await loginUser({ email, password });
+      console.log("Login response:", res.data);
 
       const { token, user } = res.data;
 
@@ -19,6 +20,7 @@ export default function Login() {
       localStorage.setItem("token", token);
       localStorage.setItem("user", JSON.stringify(user));
 
+      console.log("Login successful:", user);
       // role based navigation
       if (user.role_id === 1) {
         navigate("/admin/dashboard");

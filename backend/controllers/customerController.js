@@ -114,24 +114,29 @@ const deleteCustomer = async (req, res) => {
     const { id } = req.params;
 
     const [result] = await db.query(
-      `DELETE FROM customer
-       WHERE customer_id=?`,
-      [id],
+      "UPDATE customer SET is_active = 0 WHERE customer_id = ?",
+      [id]
     );
 
     if (result.affectedRows === 0) {
       return res.status(404).json({
+        success: false,
         message: "Customer not found",
       });
     }
 
-    res.json({
+    res.status(200).json({
       success: true,
       message: "Customer deleted successfully",
     });
-  } catch (err) {
+
+  } catch (error) {
+    console.log(error);
+
     res.status(500).json({
-      message: err.message,
+      success: false,
+      message: "Failed to delete customer",
+      error: error.message,
     });
   }
 };

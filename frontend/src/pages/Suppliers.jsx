@@ -4,11 +4,15 @@ import { getSuppliers, deleteSupplier } from "../api/supplierApi";
 import SupplierTable from "../components/Suppliers/SupplierTable";
 import SupplierForm from "../components/Suppliers/SupplierForm";
 import MainLayout from "../layouts/MainLayout";
+import Pagination from "../components/Pagination";
 
 export default function Suppliers() {
   const [suppliers, setSuppliers] = useState([]);
   const [isOpen, setIsOpen] = useState(false);
   const [editingSupplier, setEditingSupplier] = useState(null);
+  const [currentPage, setCurrentPage] = useState(1);
+
+  const rowsPerPage = 10;
 
   const loadSuppliers = async () => {
     try {
@@ -18,6 +22,13 @@ export default function Suppliers() {
       console.error("Error loading suppliers:", error);
     }
   };
+
+  const totalPages = Math.ceil(suppliers.length / rowsPerPage);
+
+  const currentSuppliers = suppliers.slice(
+    (currentPage - 1) * rowsPerPage,
+    currentPage * rowsPerPage,
+  );
 
   useEffect(() => {
     loadSuppliers();
@@ -50,12 +61,18 @@ export default function Suppliers() {
         </div>
 
         <SupplierTable
-          suppliers={suppliers}
+          suppliers={currentSuppliers}
           onEdit={(supplier) => {
             setEditingSupplier(supplier);
             setIsOpen(true);
           }}
           onDelete={handleDelete}
+        />
+
+        <Pagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          onPageChange={setCurrentPage}
         />
 
         {isOpen && (

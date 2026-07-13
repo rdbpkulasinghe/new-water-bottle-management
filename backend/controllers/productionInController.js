@@ -1,10 +1,5 @@
 const db = require("../config/db");
 
-//
-// ======================================================
-// GET ALL PRODUCTION IN (FILTER: ONLY AVAILABLE STOCK)
-// ======================================================
-//
 const getProductionIn = async (req, res) => {
   try {
     const [rows] = await db.query(`
@@ -55,11 +50,6 @@ const getProductionIn = async (req, res) => {
   }
 };
 
-//
-// ======================================================
-// GET SINGLE PRODUCTION IN
-// ======================================================
-//
 const getProductionInById = async (req, res) => {
   try {
     const { id } = req.params;
@@ -105,11 +95,6 @@ const getProductionInById = async (req, res) => {
   }
 };
 
-//
-// ======================================================
-// CREATE PRODUCTION IN + STOCK REDUCTION
-// ======================================================
-//
 const createProductionIn = async (req, res) => {
   const connection = await db.getConnection();
 
@@ -198,37 +183,27 @@ const createProductionIn = async (req, res) => {
   }
 };
 
-//
-// ======================================================
-// DELETE PRODUCTION IN
-// ======================================================
-//
 const deleteProductionIn = async (req, res) => {
-  const connection = await db.getConnection();
-
   try {
-    await connection.beginTransaction();
-
     const { id } = req.params;
 
-    await connection.query(
-      `DELETE FROM production_in_detail WHERE prod_in_id = ?`,
-      [id],
+    const [result] = await db.query(
+      "UPDATE production_in SET is_active = 0 WHERE prod_in_id = ?",
+      [id]
     );
 
-    await connection.query(
-      `DELETE FROM production_in WHERE prod_in_id = ?`,
-      [id],
-    );
-
-    await connection.commit();
+    if (result.affectedRows === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Production not found",
+      });
+    }
 
     res.status(200).json({
       success: true,
       message: "Production deleted successfully",
     });
   } catch (error) {
-    await connection.rollback();
     console.log(error);
 
     res.status(500).json({
@@ -236,16 +211,9 @@ const deleteProductionIn = async (req, res) => {
       message: "Failed to delete production",
       error: error.message,
     });
-  } finally {
-    connection.release();
   }
 };
 
-//
-// ======================================================
-// STATUS UPDATE
-// ======================================================
-//
 const STATUS_FLOW = {
   PENDING: ["IN_PROGRESS", "CANCELLED"],
   IN_PROGRESS: ["COMPLETED", "CANCELLED"],

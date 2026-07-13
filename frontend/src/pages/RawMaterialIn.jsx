@@ -8,6 +8,8 @@ import {
   createRawMaterialIn,
 } from "../api/rawMaterialInApi";
 
+import  Pagination from "../components/Pagination";
+
 export default function RawMaterialIn() {
   const [materials, setMaterials] = useState([]);
   const [records, setRecords] = useState([]);
@@ -20,9 +22,10 @@ export default function RawMaterialIn() {
     invoice_no: "",
   });
 
-  // =========================
-  // LOAD MATERIALS
-  // =========================
+  const [currentPage, setCurrentPage] = useState(1);
+
+  const rowsPerPage = 10;
+
   const loadMaterials = async () => {
     try {
       const res = await getMaterials();
@@ -32,9 +35,6 @@ export default function RawMaterialIn() {
     }
   };
 
-  // =========================
-  // LOAD RECORDS
-  // =========================
   const loadRecords = async () => {
     try {
       const res = await getRawMaterialIns();
@@ -44,14 +44,18 @@ export default function RawMaterialIn() {
     }
   };
 
+  const totalPages = Math.ceil(records.length / rowsPerPage);
+
+  const currentRecords = records.slice(
+    (currentPage - 1) * rowsPerPage,
+    currentPage * rowsPerPage,
+  );
+
   useEffect(() => {
     loadMaterials();
     loadRecords();
   }, []);
 
-  // =========================
-  // HANDLE CHANGE
-  // =========================
   const handleChange = (e) => {
     setFormData({
       ...formData,
@@ -59,9 +63,6 @@ export default function RawMaterialIn() {
     });
   };
 
-  // =========================
-  // SUBMIT
-  // =========================
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -182,8 +183,8 @@ export default function RawMaterialIn() {
             </thead>
 
             <tbody>
-              {records.length > 0 ? (
-                records.map((r) => (
+              {currentRecords.length > 0 ? (
+                currentRecords.map((r) => (
                   <tr key={r.raw_in_id} className="border-b">
                     <td className="p-3">{r.material_name}</td>
                     <td className="p-3">{r.in_date?.split("T")[0]}</td>
@@ -206,6 +207,13 @@ export default function RawMaterialIn() {
             </tbody>
           </table>
         </div>
+
+        <Pagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          onPageChange={setCurrentPage}
+        />
+
       </div>
     </MainLayout>
   );
