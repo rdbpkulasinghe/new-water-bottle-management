@@ -66,7 +66,8 @@ const getProductionInById = async (req, res) => {
       });
     }
 
- const [details] = await db.query(`
+    const [details] = await db.query(
+      `
   SELECT 
     pd.*,
     mn.material_name,
@@ -80,7 +81,9 @@ const getProductionInById = async (req, res) => {
   LEFT JOIN material_names mn
     ON rm.material_name_id = mn.material_name_id
   WHERE pd.prod_in_id = ?
-`, [req.params.id]);
+`,
+      [req.params.id],
+    );
 
     res.status(200).json({
       header: header[0],
@@ -189,7 +192,7 @@ const deleteProductionIn = async (req, res) => {
 
     const [result] = await db.query(
       "UPDATE production_in SET is_active = 0 WHERE prod_in_id = ?",
-      [id]
+      [id],
     );
 
     if (result.affectedRows === 0) {
@@ -242,12 +245,122 @@ const updateProductionStatus = async (req, res) => {
     });
   }
 
-  await db.query(
-    `UPDATE production_in SET status = ? WHERE prod_in_id = ?`,
-    [status, id],
-  );
+  await db.query(`UPDATE production_in SET status = ? WHERE prod_in_id = ?`, [
+    status,
+    id,
+  ]);
 
   res.json({ success: true });
+};
+
+const ExcelJS = require("exceljs");
+
+const exportMonthlyProduction = async (req, res) => {
+  try {
+    const { month } = req.query;
+
+    if (!month) {
+      return res.status(400).json({
+        success: false,
+        message: "Month is required",
+      });
+    }
+
+    const [rows] = await db.query(
+      `
+      SELECT
+        pi.prod_in_id,
+        pi.in_date,
+        pi.target_quantity,
+        pi.status,
+        pi.remarks,
+
+        s.shift_name,
+        u.username AS operator_name,
+
+        COALESCE((
+          SELECT SUM(po.out_quantity)
+          FROM production_out po
+          WHERE po.prod_in_id = pi.prod_in_id
+        ),0) AS used_quantity,
+
+        (
+          pi.target_quantity -
+          COALESCE((
+            SELECT SUM(po.out_quantity)
+            FROM production_out po
+            WHERE po.prod_in_id = pi.prod_in_id
+          ),0)
+        ) AS remaining_quantity
+
+      FROM production_in pi
+      LEFT JOIN shift s
+        ON pi.shift_id = s.shift_id
+      LEFT JOIN users u
+        ON pi.operator_id = u.user_id
+
+      WHERE pi.is_active = 1
+        AND DATE_FORMAT(pi.in_date, '%Y-%m') = ?
+
+      ORDER BY pi.in_date DESC
+      `,
+      [month],
+    );
+
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet("Production Report");
+
+    worksheet.columns = [
+      { header: "Production ID", key: "prod_in_id", width: 18 },
+      { header: "Date", key: "date", width: 18 },
+      { header: "Shift", key: "shift_name", width: 20 },
+      { header: "Operator", key: "operator_name", width: 25 },
+      { header: "Target Qty", key: "target_quantity", width: 18 },
+      { header: "Used Qty", key: "used_quantity", width: 18 },
+      { header: "Remaining Qty", key: "remaining_quantity", width: 18 },
+      { header: "Status", key: "status", width: 18 },
+      { header: "Remarks", key: "remarks", width: 30 },
+    ];
+
+    rows.forEach((row) => {
+      worksheet.addRow({
+        prod_in_id: row.prod_in_id,
+        date: row.in_date.toISOString().split("T")[0],
+        shift_name: row.shift_name,
+        operator_name: row.operator_name,
+        target_quantity: row.target_quantity,
+        used_quantity: row.used_quantity,
+        remaining_quantity: row.remaining_quantity,
+        status: row.status,
+        remarks: row.remarks,
+      });
+    });
+
+    worksheet.getRow(1).font = {
+      bold: true,
+    };
+
+    res.setHeader(
+      "Content-Type",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    );
+
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename=Production_Report_${month}.xlsx`,
+    );
+
+    await workbook.xlsx.write(res);
+    res.end();
+  } catch (error) {
+    console.log(error);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to export report",
+      error: error.message,
+    });
+  }
 };
 
 module.exports = {
@@ -256,4 +369,5 @@ module.exports = {
   createProductionIn,
   deleteProductionIn,
   updateProductionStatus,
+  exportMonthlyProduction,
 };
