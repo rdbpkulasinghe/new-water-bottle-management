@@ -1,13 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import {
-  Menu,
-  X,
-  LayoutDashboard,
-  Package,
-  Boxes,
-  Warehouse,
-} from "lucide-react";
+import { Menu, X, LayoutDashboard, Boxes, Warehouse } from "lucide-react";
 
 export default function AdminSidebar() {
   const [isOpen, setIsOpen] = useState(false);

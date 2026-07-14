@@ -9,15 +9,20 @@ import {
   deleteProductionIn,
   updateProductionStatus,
   getProductionInById,
+  exportProductionReport,
 } from "../api/productionApi";
 
 import Pagination from "../components/Pagination";
+//import { exportProductionReport } from "../api/productionApi";
 
 export default function ProductionIn() {
   const [productions, setProductions] = useState([]);
   const [isOpen, setIsOpen] = useState(false);
   const [selectedProduction, setSelectedProduction] = useState(null);
   const [isViewOpen, setIsViewOpen] = useState(false);
+  const [selectedMonth, setSelectedMonth] = useState(
+    new Date().toISOString().slice(0, 7),
+  );
   const [currentPage, setCurrentPage] = useState(1);
 
   const rowsPerPage = 10;
@@ -67,12 +72,28 @@ export default function ProductionIn() {
       <div className="flex justify-between mb-5">
         <h1 className="text-3xl font-bold">Production In</h1>
 
-        <button
-          onClick={() => setIsOpen(true)}
-          className="bg-blue-900 text-white px-4 py-2 rounded"
-        >
-          + Add Production
-        </button>
+        <div className="flex gap-3">
+          <input
+            type="month"
+            value={selectedMonth}
+            onChange={(e) => setSelectedMonth(e.target.value)}
+            className="border px-3 py-2 rounded"
+          />
+
+          <button
+            onClick={() => exportProductionReport(selectedMonth)}
+            className="bg-green-600 text-white px-4 py-2 rounded"
+          >
+            Export Excel
+          </button>
+
+          <button
+            onClick={() => setIsOpen(true)}
+            className="bg-blue-900 text-white px-4 py-2 rounded"
+          >
+            + Add Production
+          </button>
+        </div>
       </div>
 
       {/* TABLE */}
@@ -83,11 +104,11 @@ export default function ProductionIn() {
         handleView={handleView}
       />
 
-        <Pagination
-          currentPage={currentPage}
-          totalPages={totalPages}
-          onPageChange={setCurrentPage}
-        />
+      <Pagination
+        currentPage={currentPage}
+        totalPages={totalPages}
+        onPageChange={setCurrentPage}
+      />
 
       {/* ADD FORM */}
       {isOpen && <ProductionForm setIsOpen={setIsOpen} refresh={loadData} />}
