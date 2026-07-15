@@ -36,6 +36,11 @@ export default function AdminSidebar() {
       path: "/admin/Suppliers",
       icon: Boxes,
     },
+    {
+      name: "Customers",
+      path: "/admin/Customer",
+      icon: Boxes,
+    },
   ];
 
   return (
