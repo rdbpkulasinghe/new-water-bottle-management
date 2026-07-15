@@ -6,10 +6,15 @@ const {
   createRawMaterialIn,
   deleteRawMaterialIn,
   updateRawMaterialIn,
+  exportMonthlyRawMaterialIn,
 } = require("../controllers/rawMaterialInController");
 
 // GET ALL
 router.get("/", getRawMaterialIn);
+
+//export
+
+router.get("/export", exportMonthlyRawMaterialIn);
 
 // CREATE
 router.post("/", createRawMaterialIn);

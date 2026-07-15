@@ -1,6 +1,6 @@
 const db = require("../config/db");
 
-    const getRawMaterialIn = async (req, res) => {
+const getRawMaterialIn = async (req, res) => {
   try {
     const [rows] = await db.query(`
       SELECT 
@@ -39,7 +39,14 @@ const createRawMaterialIn = async (req, res) => {
   try {
     await connection.beginTransaction();
 
-const { material_id, supplier_id, in_date, quantity, unit_price, invoice_no } = req.body;
+    const {
+      material_id,
+      supplier_id,
+      in_date,
+      quantity,
+      unit_price,
+      invoice_no,
+    } = req.body;
 
     const total_price = Number(quantity) * Number(unit_price);
 
@@ -48,7 +55,15 @@ const { material_id, supplier_id, in_date, quantity, unit_price, invoice_no } = 
       `INSERT INTO raw_material_in
         (material_id, supplier_id, in_date, quantity, unit_price, total_price, invoice_no)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [material_id, supplier_id, in_date, quantity, unit_price, total_price, invoice_no],
+      [
+        material_id,
+        supplier_id,
+        in_date,
+        quantity,
+        unit_price,
+        total_price,
+        invoice_no,
+      ],
     );
 
     // 2. STOCK CHECK
@@ -252,10 +267,195 @@ const updateRawMaterialIn = async (req, res) => {
   }
 };
 
+const ExcelJS = require("exceljs");
+
+const exportMonthlyRawMaterialIn = async (req, res) => {
+  try {
+    const { month } = req.query;
+
+    if (!month) {
+      return res.status(400).json({
+        success: false,
+        message: "Month is required",
+      });
+    }
+
+    const [rows] = await db.query(
+      `
+      SELECT 
+        rmi.raw_in_id,
+        rmi.in_date,
+        rmi.quantity,
+        rmi.unit_price,
+        rmi.total_price,
+        rmi.invoice_no,
+
+        mn.material_name,
+        mt.material_type_name,
+        ms.size_name,
+        s.supplier_name
+
+      FROM raw_material_in rmi
+
+      LEFT JOIN raw_material rm 
+        ON rmi.material_id = rm.material_id
+
+      LEFT JOIN material_names mn
+        ON rm.material_name_id = mn.material_name_id
+
+      LEFT JOIN material_type mt
+        ON rm.material_type_id = mt.material_type_id
+
+      LEFT JOIN material_size ms
+        ON rm.material_size_id = ms.material_size_id
+
+      LEFT JOIN supplier s
+        ON rm.supplier_id = s.supplier_id
+
+      WHERE DATE_FORMAT(rmi.in_date, '%Y-%m') = ?
+
+      ORDER BY rmi.raw_in_id DESC
+
+      `,
+      [month],
+    );
+
+    const workbook = new ExcelJS.Workbook();
+
+    const worksheet = workbook.addWorksheet("Raw Material In Report");
+
+    worksheet.columns = [
+      {
+        header: "ID",
+        key: "raw_in_id",
+        width: 10,
+      },
+
+      {
+        header: "Material",
+        key: "material_name",
+        width: 25,
+      },
+
+      {
+        header: "Type",
+        key: "material_type_name",
+        width: 20,
+      },
+
+      {
+        header: "Size",
+        key: "size_name",
+        width: 15,
+      },
+
+      {
+        header: "Supplier",
+        key: "supplier_name",
+        width: 25,
+      },
+
+      {
+        header: "Date",
+        key: "in_date",
+        width: 15,
+      },
+
+      {
+        header: "Quantity",
+        key: "quantity",
+        width: 15,
+      },
+
+      {
+        header: "Unit Price",
+        key: "unit_price",
+        width: 15,
+      },
+
+      {
+        header: "Total Price",
+        key: "total_price",
+        width: 15,
+      },
+
+      {
+        header: "Invoice No",
+        key: "invoice_no",
+        width: 20,
+      },
+    ];
+
+    rows.forEach((row) => {
+      worksheet.addRow({
+        raw_in_id: row.raw_in_id,
+
+        material_name: row.material_name || "-",
+
+        material_type_name: row.material_type_name || "-",
+
+        size_name: row.size_name || "-",
+
+        supplier_name: row.supplier_name || "-",
+
+        in_date: row.in_date
+          ? new Date(row.in_date).toISOString().split("T")[0]
+          : "",
+
+        quantity: row.quantity,
+
+        unit_price: row.unit_price,
+
+        total_price: row.total_price,
+
+        invoice_no: row.invoice_no || "-",
+      });
+    });
+
+    // Header style
+    worksheet.getRow(1).font = {
+      bold: true,
+    };
+
+    // Auto filter
+    worksheet.autoFilter = {
+      from: "A1",
+      to: "J1",
+    };
+
+    res.setHeader(
+      "Content-Type",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    );
+
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename=Raw_Material_In_${month}.xlsx`,
+    );
+
+    await workbook.xlsx.write(res);
+
+    res.end();
+  } catch (error) {
+    console.log("Raw Material Export Error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Export failed",
+      error: error.message,
+    });
+  }
+};
+
+module.exports = {
+  exportMonthlyRawMaterialIn,
+};
+
 // ======================================================
 module.exports = {
   getRawMaterialIn,
   createRawMaterialIn,
   deleteRawMaterialIn,
   updateRawMaterialIn,
+  exportMonthlyRawMaterialIn,
 };
