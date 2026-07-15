@@ -6,9 +6,10 @@ import MainLayout from "../layouts/MainLayout";
 import {
   getRawMaterialIns,
   createRawMaterialIn,
+  exportRawMaterialInReport,
 } from "../api/rawMaterialInApi";
 
-import  Pagination from "../components/Pagination";
+import Pagination from "../components/Pagination";
 
 export default function RawMaterialIn() {
   const [materials, setMaterials] = useState([]);
@@ -21,6 +22,10 @@ export default function RawMaterialIn() {
     unit_price: "",
     invoice_no: "",
   });
+
+  const [selectedMonth, setSelectedMonth] = useState(
+    new Date().toISOString().slice(0, 7),
+  );
 
   const [currentPage, setCurrentPage] = useState(1);
 
@@ -89,7 +94,25 @@ export default function RawMaterialIn() {
   return (
     <MainLayout>
       <div className="p-6">
-        <h1 className="text-2xl font-bold mb-6">Raw Material In</h1>
+        <div className="flex justify-between items-center mb-6">
+          <h1 className="text-2xl font-bold">Raw Material In</h1>
+
+          <div className="flex gap-3">
+            <input
+              type="month"
+              value={selectedMonth}
+              onChange={(e) => setSelectedMonth(e.target.value)}
+              className="border p-2 rounded"
+            />
+
+            <button
+              onClick={() => exportRawMaterialInReport(selectedMonth)}
+              className="bg-green-600 text-white px-4 py-2 rounded"
+            >
+              Export Excel
+            </button>
+          </div>
+        </div>
 
         {/* ================= FORM ================= */}
         <form
@@ -213,7 +236,6 @@ export default function RawMaterialIn() {
           totalPages={totalPages}
           onPageChange={setCurrentPage}
         />
-
       </div>
     </MainLayout>
   );
