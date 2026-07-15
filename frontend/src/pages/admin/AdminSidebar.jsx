@@ -58,6 +58,11 @@ export default function AdminSidebar() {
       path: "/admin/raw-materials",
       icon: Boxes,
     },
+    {
+      name: "Users",
+      path: "/admin/users",
+      icon: Boxes,
+    },
   ];
 
   return (

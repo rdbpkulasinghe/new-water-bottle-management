@@ -10,7 +10,7 @@ import Distribution from "./pages/Distribution";
 import Reports from "./pages/Reports";
 import RawMaterialIn from "./pages/RawMaterialIn";
 import RawMaterialStock from "./pages/RawMaterialStock";
-import User from "./pages/user";
+import User from "./pages/User";
 import Customer from "./pages/Customer";
 
 import Login from "./pages/auth/Login";
@@ -29,6 +29,7 @@ import AdCustomer from "./pages/admin/Customer";
 import AdRawMaterialIn from "./pages/admin/RawMaterialIn";
 import AdDistribution from "./pages/admin/Distribution";
 import AdRawMaterial from "./pages/admin/RawMaterial";
+import AdUser from "./pages/admin/User";
 
 function App() {
   const isAuth = localStorage.getItem("token");
@@ -133,6 +134,14 @@ function App() {
           element={
             <ProtectedRoute>
               <AdRawMaterial />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/users"
+          element={
+            <ProtectedRoute>
+              <AdUser />
             </ProtectedRoute>
           }
         />
