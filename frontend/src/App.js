@@ -24,6 +24,7 @@ import AdRawMaterialStock from "./pages/admin/RawMaterialStock";
 import AdFinishedGoods from "./pages/admin/FinishedGoods";
 import AdProductionIn from "./pages/admin/ProductionIn";
 import AdProductionOut from "./pages/admin/ProductionOut";
+import AdminSuppliers from "./pages/admin/Suppliers";
 
 function App() {
   const isAuth = localStorage.getItem("token");
@@ -88,6 +89,14 @@ function App() {
           element={
             <ProtectedRoute>
               <AdProductionOut />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/suppliers"
+          element={
+            <ProtectedRoute>
+              <AdminSuppliers />
             </ProtectedRoute>
           }
         />

@@ -1,8 +1,4 @@
-export default function SupplierTable({
-  suppliers,
-  onEdit,
-  onDelete,
-}) {
+export default function SupplierTable({ suppliers = [], onEdit, onDelete }) {
   return (
     <div className="overflow-x-auto bg-white rounded-xl shadow">
       <table className="w-full border-collapse">
@@ -28,13 +24,9 @@ export default function SupplierTable({
               <td className="p-3">{supplier.email}</td>
               <td className="p-3">
                 {supplier.is_active ? (
-                  <span className="text-green-600 font-medium">
-                    Active
-                  </span>
+                  <span className="text-green-600 font-medium">Active</span>
                 ) : (
-                  <span className="text-red-600 font-medium">
-                    Inactive
-                  </span>
+                  <span className="text-red-600 font-medium">Inactive</span>
                 )}
               </td>
 
@@ -58,10 +50,7 @@ export default function SupplierTable({
 
           {suppliers.length === 0 && (
             <tr>
-              <td
-                colSpan="7"
-                className="text-center p-4 text-gray-500"
-              >
+              <td colSpan="7" className="text-center p-4 text-gray-500">
                 No suppliers found
               </td>
             </tr>
