@@ -31,6 +31,18 @@ export default function AdminSidebar() {
       path: "/admin/production_out",
       icon: Boxes,
     },
+
+    {
+      name: "Raw Materials IN",
+      path: "/admin/raw-material-in",
+      icon: Boxes,
+    },
+
+    {
+      name: "Distribution",
+      path: "/admin/distribution",
+      icon: Boxes,
+    },
     {
       name: "Suppliers",
       path: "/admin/Suppliers",
@@ -42,18 +54,8 @@ export default function AdminSidebar() {
       icon: Boxes,
     },
     {
-      name: "Raw Materials IN",
-      path: "/admin/raw-material-in",
-      icon: Boxes,
-    },
-    {
-      name: "Raw Materials IN",
-      path: "/admin/raw-material-in",
-      icon: Boxes,
-    },
-    {
-      name: "Distribution",
-      path: "/admin/distribution",
+      name: "Raw Materials",
+      path: "/admin/raw-materials",
       icon: Boxes,
     },
   ];
