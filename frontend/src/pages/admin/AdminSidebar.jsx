@@ -41,6 +41,11 @@ export default function AdminSidebar() {
       path: "/admin/Customer",
       icon: Boxes,
     },
+    {
+      name: "Raw Materials IN",
+      path: "/admin/raw-material-in",
+      icon: Boxes,
+    },
   ];
 
   return (
