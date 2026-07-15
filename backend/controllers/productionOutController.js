@@ -332,9 +332,150 @@ const deleteProductionOut = async (req, res) => {
   }
 };
 
+const ExcelJS = require("exceljs");
+
+const exportMonthlyProductionOut = async (req, res) => {
+  try {
+    const { month } = req.query;
+
+    if (!month) {
+      return res.status(400).json({
+        success: false,
+        message: "Month is required",
+      });
+    }
+
+    const [rows] = await db.query(
+      `
+      SELECT
+        po.prod_out_id,
+        po.prod_in_id,
+        po.product_id,
+        po.product_type,
+        po.out_quantity,
+        po.out_date,
+        po.remarks,
+
+        pi.target_quantity,
+        pi.in_date,
+
+        (
+          SELECT COALESCE(SUM(out_quantity),0)
+          FROM production_out
+          WHERE prod_in_id = po.prod_in_id
+          AND product_type = po.product_type
+          AND is_active = 1
+        ) AS used_quantity,
+
+        CASE
+          WHEN po.product_type = 1 THEN
+          (
+            (
+              SELECT COALESCE(SUM(out_quantity),0)
+              FROM production_out
+              WHERE prod_in_id = po.prod_in_id
+              AND product_type = 2
+              AND is_active = 1
+            )
+            -
+            (
+              SELECT COALESCE(SUM(out_quantity),0)
+              FROM production_out
+              WHERE prod_in_id = po.prod_in_id
+              AND product_type = 1
+              AND is_active = 1
+            )
+          )
+
+          WHEN po.product_type = 2 THEN
+          (
+            pi.target_quantity -
+            (
+              SELECT COALESCE(SUM(out_quantity),0)
+              FROM production_out
+              WHERE prod_in_id = po.prod_in_id
+              AND product_type = 2
+              AND is_active = 1
+            )
+          )
+
+          ELSE 0
+        END AS remaining_quantity
+
+      FROM production_out po
+      LEFT JOIN production_in pi
+        ON po.prod_in_id = pi.prod_in_id
+
+      WHERE po.is_active = 1
+      AND DATE_FORMAT(po.out_date, '%Y-%m') = ?
+
+      ORDER BY po.out_date DESC
+      `,
+      [month],
+    );
+
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet("Production Out Report");
+
+    worksheet.columns = [
+      { header: "Production Out ID", key: "prod_out_id", width: 20 },
+      { header: "Production In ID", key: "prod_in_id", width: 20 },
+      { header: "Product ID", key: "product_id", width: 20 },
+      { header: "Product Type", key: "product_type", width: 20 },
+      { header: "Out Quantity", key: "out_quantity", width: 20 },
+      { header: "Used Quantity", key: "used_quantity", width: 20 },
+      { header: "Remaining Quantity", key: "remaining_quantity", width: 22 },
+      { header: "Target Quantity", key: "target_quantity", width: 20 },
+      { header: "Out Date", key: "out_date", width: 20 },
+      { header: "Remarks", key: "remarks", width: 30 },
+    ];
+
+    rows.forEach((row) => {
+      worksheet.addRow({
+        prod_out_id: row.prod_out_id,
+        prod_in_id: row.prod_in_id,
+        product_id: row.product_id,
+        product_type: row.product_type === 1 ? "Label" : "Bottle",
+        out_quantity: row.out_quantity,
+        used_quantity: row.used_quantity,
+        remaining_quantity: row.remaining_quantity,
+        target_quantity: row.target_quantity,
+        out_date: row.out_date ? row.out_date.toISOString().split("T")[0] : "",
+        remarks: row.remarks,
+      });
+    });
+
+    worksheet.getRow(1).font = {
+      bold: true,
+    };
+
+    res.setHeader(
+      "Content-Type",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    );
+
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename=Production_Out_Report_${month}.xlsx`,
+    );
+
+    await workbook.xlsx.write(res);
+    res.end();
+  } catch (error) {
+    console.log(error);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to export report",
+      error: error.message,
+    });
+  }
+};
+
 module.exports = {
   getProductionOut,
   createProductionOut,
   updateProductionOut,
   deleteProductionOut,
+  exportMonthlyProductionOut,
 };

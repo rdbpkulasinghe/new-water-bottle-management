@@ -6,9 +6,11 @@ const {
   createProductionOut,
   updateProductionOut,
   deleteProductionOut,
+  exportMonthlyProductionOut,
 } = require("../controllers/productionOutController");
 
 router.get("/", getProductionOut);
+router.get("/export", exportMonthlyProductionOut);
 router.post("/", createProductionOut);
 router.put("/:id", updateProductionOut);
 router.delete("/:id", deleteProductionOut);
