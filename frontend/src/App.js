@@ -20,9 +20,10 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import AdminDashboard from "./pages/admin/Dashboard";
 import AdminLayout from "./pages/admin/AdminLayout";
 import AdminRoute from "./routes/AdminRoute";
-import AdRawMaterialStock from "./pages/admin/AdRawMaterialStock";
-import AdFinishedGoods from "./pages/admin/AdFinishedGoods";
-import AdProductionIn from "./pages/admin/AdProductionIn";
+import AdRawMaterialStock from "./pages/admin/RawMaterialStock";
+import AdFinishedGoods from "./pages/admin/FinishedGoods";
+import AdProductionIn from "./pages/admin/ProductionIn";
+import AdProductionOut from "./pages/admin/ProductionOut";
 
 function App() {
   const isAuth = localStorage.getItem("token");
@@ -79,6 +80,14 @@ function App() {
           element={
             <ProtectedRoute>
               <AdProductionIn />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/production_Out"
+          element={
+            <ProtectedRoute>
+              <AdProductionOut />
             </ProtectedRoute>
           }
         />

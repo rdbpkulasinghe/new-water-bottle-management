@@ -26,6 +26,11 @@ export default function AdminSidebar() {
       path: "/admin/production_in",
       icon: Boxes,
     },
+    {
+      name: "Production Out",
+      path: "/admin/production_out",
+      icon: Boxes,
+    },
   ];
 
   return (

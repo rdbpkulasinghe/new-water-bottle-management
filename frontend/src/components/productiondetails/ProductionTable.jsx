@@ -1,5 +1,5 @@
 export default function ProductionTable({
-  productions,
+  productions = [],
   handleDelete,
   handleStatusChange,
   handleView,
