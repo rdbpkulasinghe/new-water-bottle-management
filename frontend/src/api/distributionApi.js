@@ -3,3 +3,27 @@ import api from "./axios";
 export const getDistributions = () => api.get("/distribution");
 export const createDistribution = (data) => api.post("/distribution", data);
 export const deleteDistribution = (id) => api.delete(`/distribution/${id}`);
+
+export const exportDistributionReport = async (month) => {
+  const response = await api.get(`/distribution/export?month=${month}`, {
+    responseType: "blob",
+  });
+
+  const blob = new Blob([response.data]);
+
+  const url = window.URL.createObjectURL(blob);
+
+  const link = document.createElement("a");
+
+  link.href = url;
+
+  link.download = `Distribution_${month}.xlsx`;
+
+  document.body.appendChild(link);
+
+  link.click();
+
+  link.remove();
+
+  window.URL.revokeObjectURL(url);
+};
