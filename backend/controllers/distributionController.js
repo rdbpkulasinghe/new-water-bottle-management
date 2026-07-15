@@ -114,6 +114,204 @@ const createDistribution = async (req, res) => {
   }
 };
 
+//export
+
+const ExcelJS = require("exceljs");
+
+// =========================
+// EXPORT MONTHLY DISTRIBUTION
+// =========================
+
+const exportMonthlyDistribution = async (req, res) => {
+  try {
+    const { month } = req.query;
+
+    if (!month) {
+      return res.status(400).json({
+        success: false,
+        message: "Month is required",
+      });
+    }
+
+    const [rows] = await db.query(
+      `
+
+      SELECT
+
+        d.distribution_id,
+        d.distribution_date,
+        d.remarks,
+
+        c.customer_name,
+
+        p.product_name,
+        p.size,
+
+        di.quantity,
+        di.unit_price,
+
+        (di.quantity * di.unit_price) AS total_price,
+
+        i.invoice_number
+
+
+      FROM distribution d
+
+
+      LEFT JOIN customer c
+        ON d.customer_id = c.customer_id
+
+
+      LEFT JOIN distribution_items di
+        ON d.distribution_id = di.distribution_id
+
+
+      LEFT JOIN products p
+        ON di.product_id = p.product_id
+
+
+      LEFT JOIN invoice i
+        ON i.distribution_id = d.distribution_id
+
+
+      WHERE DATE_FORMAT(
+        d.distribution_date,
+        '%Y-%m'
+      ) = ?
+
+
+      ORDER BY d.distribution_id DESC
+
+
+    `,
+      [month],
+    );
+
+    const workbook = new ExcelJS.Workbook();
+
+    const worksheet = workbook.addWorksheet("Distribution Report");
+
+    worksheet.columns = [
+      {
+        header: "Distribution ID",
+        key: "distribution_id",
+        width: 15,
+      },
+
+      {
+        header: "Date",
+        key: "distribution_date",
+        width: 15,
+      },
+
+      {
+        header: "Customer",
+        key: "customer_name",
+        width: 25,
+      },
+
+      {
+        header: "Product",
+        key: "product_name",
+        width: 25,
+      },
+
+      {
+        header: "Size",
+        key: "size",
+        width: 15,
+      },
+
+      {
+        header: "Quantity",
+        key: "quantity",
+        width: 15,
+      },
+
+      {
+        header: "Unit Price",
+        key: "unit_price",
+        width: 15,
+      },
+
+      {
+        header: "Total",
+        key: "total_price",
+        width: 15,
+      },
+
+      {
+        header: "Invoice No",
+        key: "invoice_number",
+        width: 20,
+      },
+
+      {
+        header: "Remarks",
+        key: "remarks",
+        width: 25,
+      },
+    ];
+
+    rows.forEach((row) => {
+      worksheet.addRow({
+        distribution_id: row.distribution_id,
+
+        distribution_date: row.distribution_date
+          ? new Date(row.distribution_date).toISOString().split("T")[0]
+          : "",
+
+        customer_name: row.customer_name || "-",
+
+        product_name: row.product_name || "-",
+
+        size: row.size || "-",
+
+        quantity: row.quantity,
+
+        unit_price: row.unit_price,
+
+        total_price: row.total_price,
+
+        invoice_number: row.invoice_number || "-",
+
+        remarks: row.remarks || "-",
+      });
+    });
+
+    worksheet.getRow(1).font = {
+      bold: true,
+    };
+
+    worksheet.autoFilter = {
+      from: "A1",
+      to: "J1",
+    };
+
+    res.setHeader(
+      "Content-Type",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    );
+
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename=Distribution_${month}.xlsx`,
+    );
+
+    await workbook.xlsx.write(res);
+
+    res.end();
+  } catch (error) {
+    console.log("Distribution Export Error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Export failed",
+      error: error.message,
+    });
+  }
+};
+
 // =========================
 // DELETE
 // =========================
@@ -133,4 +331,5 @@ module.exports = {
   getDistributions,
   createDistribution,
   deleteDistribution,
+  exportMonthlyDistribution,
 };

@@ -5,9 +5,11 @@ const {
   getDistributions,
   createDistribution,
   deleteDistribution,
+  exportMonthlyDistribution,
 } = require("../controllers/distributionController");
 
 router.get("/", getDistributions);
+router.get("/export", exportMonthlyDistribution);
 router.post("/", createDistribution);
 router.delete("/:id", deleteDistribution);
 
