@@ -68,6 +68,7 @@ app.use("/api/invoices", invoiceRoutes);
 app.use("/api/material-names", materialNamesRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/roles", roleRoutes);
+app.use("/api/dashboard", require("./routes/dashboardRoutes"));
 // ERROR HANDLING
 
 app.use((req, res) => {
