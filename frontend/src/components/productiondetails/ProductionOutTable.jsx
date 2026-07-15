@@ -18,8 +18,9 @@ export default function ProductionOutTable({
             <th>Date</th>
             <th>IN ID</th>
             <th>Product</th>
-            <th>Qty</th>
             <th>Remarks</th>
+            <th>Qty</th>
+
             <th>Remaining</th>
             <th>Action</th>
           </tr>
@@ -43,9 +44,9 @@ export default function ProductionOutTable({
 
                 <td className="p-2">{getProductType(r.product_type)}</td>
 
-                <td className="p-2">{r.out_quantity}</td>
-
                 <td className="p-2">{r.remarks || "-"}</td>
+
+                <td className="p-2">{r.out_quantity}</td>
 
                 <td className="p-2">{r.remaining_quantity}</td>
 

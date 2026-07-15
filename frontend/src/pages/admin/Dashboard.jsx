@@ -1,17 +1,42 @@
+import { useEffect, useState } from "react";
+
+import {
+  getTodayProduction,
+  getTodayProductionOut,
+} from "../../api/dashboardApi";
+
+import TodayProduction from "../../components/dashboard/TodayProduction";
+import TodayProductionOut from "../../components/dashboard/TodayProductionOut";
+
 export default function AdminDashboard() {
-  const user = JSON.parse(localStorage.getItem("user"));
+  const [productions, setProductions] = useState([]);
+
+  const [productionOuts, setProductionOuts] = useState([]);
+
+  useEffect(() => {
+    loadDashboard();
+  }, []);
+
+  const loadDashboard = async () => {
+    try {
+      const [production, productionOut] = await Promise.all([
+        getTodayProduction(),
+        getTodayProductionOut(),
+      ]);
+
+      setProductions(production.data);
+
+      setProductionOuts(productionOut.data);
+    } catch (err) {
+      console.log(err);
+    }
+  };
 
   return (
-    <div>
-      <h1 className="text-3xl font-bold">Admin Dashboard</h1>
+    <div className="space-y-6">
+      <TodayProduction productions={productions} />
 
-      <p className="mt-2">
-        Welcome, <b>{user?.username}</b>
-      </p>
-
-      <p>
-        Role: <b>{user?.role}</b>
-      </p>
+      <TodayProductionOut records={productionOuts} />
     </div>
   );
 }
