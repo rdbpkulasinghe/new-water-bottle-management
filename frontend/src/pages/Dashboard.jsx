@@ -6,7 +6,7 @@ import { getTodayProduction, getTodayProductionOut } from "../api/dashboardApi";
 import TodayProduction from "../components/dashboard/TodayProduction";
 import TodayProductionOut from "../components/dashboard/TodayProductionOut";
 
-export default function AdminDashboard() {
+export default function Dashboard() {
   const [productions, setProductions] = useState([]);
   const [productionOuts, setProductionOuts] = useState([]);
 
