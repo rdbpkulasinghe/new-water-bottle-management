@@ -1,36 +1,39 @@
+import { useEffect, useState } from "react";
 import MainLayout from "../layouts/MainLayout";
 
-export default function Dashboard() {
+import { getTodayProduction, getTodayProductionOut } from "../api/dashboardApi";
+
+import TodayProduction from "../components/dashboard/TodayProduction";
+import TodayProductionOut from "../components/dashboard/TodayProductionOut";
+
+export default function AdminDashboard() {
+  const [productions, setProductions] = useState([]);
+  const [productionOuts, setProductionOuts] = useState([]);
+
+  useEffect(() => {
+    loadDashboard();
+  }, []);
+
+  const loadDashboard = async () => {
+    try {
+      const [productionRes, productionOutRes] = await Promise.all([
+        getTodayProduction(),
+        getTodayProductionOut(),
+      ]);
+
+      setProductions(productionRes.data || []);
+      setProductionOuts(productionOutRes.data || []);
+    } catch (err) {
+      console.log("Dashboard Error :", err);
+    }
+  };
+
   return (
     <MainLayout>
-      <div>
-        <h1 className="text-3xl font-bold mb-6">Dashboard</h1>
+      <div className="p-6 space-y-6">
+        <TodayProduction productions={productions} />
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-          <div className="bg-white p-5 rounded-2xl shadow-sm">
-            <h2 className="text-gray-500">Raw Materials</h2>
-
-            <p className="text-3xl font-bold mt-2">120</p>
-          </div>
-
-          <div className="bg-white p-5 rounded-2xl shadow-sm">
-            <h2 className="text-gray-500">Production</h2>
-
-            <p className="text-3xl font-bold mt-2">450</p>
-          </div>
-
-          <div className="bg-white p-5 rounded-2xl shadow-sm">
-            <h2 className="text-gray-500">Finished Goods</h2>
-
-            <p className="text-3xl font-bold mt-2">300</p>
-          </div>
-
-          <div className="bg-white p-5 rounded-2xl shadow-sm">
-            <h2 className="text-gray-500">Distribution</h2>
-
-            <p className="text-3xl font-bold mt-2">150</p>
-          </div>
-        </div>
+        <TodayProductionOut records={productionOuts} />
       </div>
     </MainLayout>
   );
