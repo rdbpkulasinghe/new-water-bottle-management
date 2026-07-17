@@ -15,7 +15,7 @@ export default function ProductionOutTable({
       <table className="w-full border-collapse table-fixed">
         <thead>
           <tr className="border-b">
-            <th>Date</th>
+            <th>Date & Time</th>
             <th>IN ID</th>
             <th>Product</th>
             <th>Remarks</th>
@@ -37,7 +37,16 @@ export default function ProductionOutTable({
             records.map((r) => (
               <tr key={r.prod_out_id} className="border-b text-center">
                 <td className="p-2">
-                  {new Date(r.out_date).toLocaleString("en-GB")}
+                  {new Date(r.created_at).toLocaleString("en-GB", {
+                    timeZone: "Asia/Colombo",
+                    year: "numeric",
+                    month: "2-digit",
+                    day: "2-digit",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    second: "2-digit",
+                    hour12: true,
+                  })}
                 </td>
 
                 <td className="p-2">#{r.prod_in_id}</td>
