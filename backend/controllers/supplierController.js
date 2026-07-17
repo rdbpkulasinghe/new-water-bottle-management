@@ -1,6 +1,23 @@
 const db = require("../config/db");
 
-// GET ALL SUPPLIERS
+const getAllSuppliers = async (req, res) => {
+  try {
+    const [rows] = await db.query(
+      "SELECT * FROM supplier ORDER BY supplier_id DESC"
+    );
+
+    res.status(200).json(rows);
+
+  } catch (error) {
+    console.log(error);
+
+    res.status(500).json({
+      success: false,
+      message: "Failed to fetch all suppliers",
+    });
+  }
+};
+
 const getSuppliers = async (req, res) => {
   try {
     const [rows] = await db.query(
@@ -18,7 +35,6 @@ const getSuppliers = async (req, res) => {
   }
 };
 
-// GET SINGLE SUPPLIER
 const getSupplierById = async (req, res) => {
   try {
     const [rows] = await db.query(
@@ -44,10 +60,9 @@ const getSupplierById = async (req, res) => {
   }
 };
 
-// CREATE SUPPLIER
 const createSupplier = async (req, res) => {
   try {
-    const { supplier_name, contact_person, phone, email, address } = req.body;
+    const { supplier_name, contact_person, phone, email, address,is_active} = req.body;
 
     const [result] = await db.query(
       `INSERT INTO supplier
@@ -60,7 +75,7 @@ const createSupplier = async (req, res) => {
     is_active
   )
   VALUES (?, ?, ?, ?, ?, ?)`,
-      [supplier_name, contact_person, phone, email, address, 1],
+      [supplier_name, contact_person, phone, email, address, Number(is_active)],
     );
     res.status(201).json({
       success: true,
@@ -77,10 +92,10 @@ const createSupplier = async (req, res) => {
   }
 };
 
-// UPDATE SUPPLIER
 const updateSupplier = async (req, res) => {
   try {
-    const { supplier_name, contact_person, phone, email, address } = req.body;
+    const { supplier_name, contact_person, phone, email, address, is_active } =
+      req.body;
 
     const [result] = await db.query(
       `UPDATE supplier
@@ -89,9 +104,18 @@ const updateSupplier = async (req, res) => {
        contact_person=?,
        phone=?,
        email=?,
-       address=?
+       address=?,
+       is_active=?
        WHERE supplier_id=?`,
-      [supplier_name, contact_person, phone, email, address, req.params.id],
+      [
+        supplier_name,
+        contact_person,
+        phone,
+        email,
+        address,
+        Number(is_active),
+        req.params.id,
+      ],
     );
 
     if (result.affectedRows === 0) {
@@ -115,7 +139,6 @@ const updateSupplier = async (req, res) => {
   }
 };
 
-// DELETE SUPPLIER
 const deleteSupplier = async (req, res) => {
   try {
     const [result] = await db.query(
@@ -143,8 +166,6 @@ const deleteSupplier = async (req, res) => {
     });
   }
 };
-
-//restore supplier
 
 const restoreSupplier = async (req, res) => {
   try {
@@ -176,6 +197,7 @@ const restoreSupplier = async (req, res) => {
 
 module.exports = {
   getSuppliers,
+  getAllSuppliers,
   getSupplierById,
   createSupplier,
   updateSupplier,

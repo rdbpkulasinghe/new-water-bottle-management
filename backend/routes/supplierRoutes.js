@@ -4,12 +4,15 @@ const router = express.Router();
 
 const {
   getSuppliers,
+  getAllSuppliers,
   getSupplierById,
   createSupplier,
   updateSupplier,
   deleteSupplier,
   restoreSupplier,
 } = require("../controllers/supplierController");
+
+router.get("/all", getAllSuppliers);
 
 router.get("/", getSuppliers);
 
