@@ -1,9 +1,17 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
-import { Menu, X, LayoutDashboard, Boxes, Warehouse } from "lucide-react";
+import { Link, useLocation } from "react-router-dom";
+import {
+  LayoutDashboard,
+  Boxes,
+  Warehouse,
+  Users,
+  Truck,
+  Factory,
+  UserRound,
+  X,
+} from "lucide-react";
 
-export default function AdminSidebar() {
-  const [isOpen, setIsOpen] = useState(false);
+export default function AdminSidebar({ open, setOpen }) {
+  const location = useLocation();
 
   const menuItems = [
     {
@@ -11,25 +19,29 @@ export default function AdminSidebar() {
       path: "/admin/dashboard",
       icon: LayoutDashboard,
     },
+
     {
       name: "Raw Material Stock",
       path: "/admin/raw-material-stock",
       icon: Warehouse,
     },
+
     {
       name: "Finished Goods",
       path: "/admin/finished-goods",
       icon: Boxes,
     },
+
     {
       name: "Production In",
       path: "/admin/production_in",
-      icon: Boxes,
+      icon: Factory,
     },
+
     {
       name: "Production Out",
       path: "/admin/production_out",
-      icon: Boxes,
+      icon: Factory,
     },
 
     {
@@ -41,93 +53,133 @@ export default function AdminSidebar() {
     {
       name: "Distribution",
       path: "/admin/distribution",
-      icon: Boxes,
+      icon: Truck,
     },
+
     {
       name: "Suppliers",
       path: "/admin/Suppliers",
-      icon: Boxes,
+      icon: UserRound,
     },
+
     {
       name: "Customers",
       path: "/admin/Customer",
-      icon: Boxes,
+      icon: Users,
     },
+
     {
       name: "Raw Materials",
       path: "/admin/raw-materials",
       icon: Boxes,
     },
+
     {
       name: "Users",
       path: "/admin/users",
-      icon: Boxes,
+      icon: Users,
+    },
+    {
+      name: "Products",
+      path: "/admin/users",
+      icon: Users,
     },
   ];
 
   return (
     <>
-      {/* Mobile Header */}
-      <div className="bg-gray-900 text-white p-4 flex justify-between items-center md:hidden w-full fixed top-0 left-0 z-50">
-        <h2 className="text-xl font-bold">Admin Panel</h2>
-
-        <button
-          onClick={() => setIsOpen(!isOpen)}
-          className="focus:outline-none"
-        >
-          {isOpen ? <X size={24} /> : <Menu size={24} />}
-        </button>
-      </div>
-
-      {/* Overlay */}
-      {isOpen && (
+      {/* MOBILE OVERLAY */}
+      {open && (
         <div
-          className="fixed inset-0 bg-black/50 z-40 md:hidden"
-          onClick={() => setIsOpen(false)}
+          onClick={() => setOpen(false)}
+          className="
+              fixed
+              inset-0
+              bg-black/50
+              z-40
+              md:hidden
+            "
         />
       )}
 
-      {/* Sidebar */}
-      <div
+      {/* SIDEBAR */}
+      <aside
         className={`
-          fixed top-0 left-0 h-screen 
-          bg-gray-900 text-white p-5
-          pt-20 md:pt-5
-          z-40 w-64
+          fixed
+          md:static
+          top-0
+          left-0
+          h-screen
+          w-64
 
-          transform transition-transform duration-300
+          bg-gray-900
+          text-white
 
-          md:translate-x-0 md:sticky md:top-0
+          z-50
 
-          ${isOpen ? "translate-x-0" : "-translate-x-full"}
+          transition-transform
+          duration-300
+
+          overflow-y-auto
+
+
+          ${open ? "translate-x-0" : "-translate-x-full"}
+
+
+          md:translate-x-0
         `}
       >
-        <h2
+        {/* HEADER */}
+        <div
           className="
-          text-xl font-bold mb-6 
-          border-b border-gray-800 
-          pb-3 hidden md:block
-        "
+            flex
+            justify-between
+            items-center
+            p-5
+            border-b
+            border-gray-800
+          "
         >
-          Admin Panel
-        </h2>
+          <h2 className="text-xl font-bold">Admin Panel</h2>
 
-        <ul className="space-y-2">
+          {/* MOBILE CLOSE */}
+          <button onClick={() => setOpen(false)} className="md:hidden">
+            <X size={25} />
+          </button>
+        </div>
+
+        {/* MENU */}
+        <ul
+          className="
+            p-4
+            space-y-2
+          "
+        >
           {menuItems.map((item) => {
             const Icon = item.icon;
+
+            const active = location.pathname === item.path;
 
             return (
               <li key={item.path}>
                 <Link
                   to={item.path}
-                  onClick={() => setIsOpen(false)}
-                  className="
-                      flex items-center gap-3
-                      p-3 rounded-lg
-                      hover:bg-gray-800
-                      hover:text-blue-400
-                      transition
-                    "
+                  onClick={() => setOpen(false)}
+                  className={`
+                    flex
+                    items-center
+                    gap-3
+                    p-3
+                    rounded-lg
+
+                    transition
+
+                    ${
+                      active
+                        ? "bg-blue-600 text-white"
+                        : "hover:bg-gray-800 hover:text-blue-400"
+                    }
+                  `}
                 >
                   <Icon size={20} />
 
@@ -137,7 +189,7 @@ export default function AdminSidebar() {
             );
           })}
         </ul>
-      </div>
+      </aside>
     </>
   );
 }

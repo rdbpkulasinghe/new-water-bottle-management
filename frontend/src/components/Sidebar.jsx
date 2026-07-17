@@ -5,16 +5,13 @@ import {
   PackageCheck,
   Truck,
   FileText,
-  Menu,
   X,
 } from "lucide-react";
 
 import { Link, useLocation } from "react-router-dom";
-import { useState } from "react";
 
-export default function Sidebar() {
+export default function Sidebar({ open, setOpen }) {
   const location = useLocation();
-  const [open, setOpen] = useState(false);
 
   const menus = [
     {
@@ -77,72 +74,100 @@ export default function Sidebar() {
       path: "/reports",
       icon: <FileText size={20} />,
     },
+    {
+      name: "Reports",
+      path: "/reports",
+      icon: <FileText size={20} />,
+    },
   ];
 
   return (
     <>
-      {/* Mobile Top Bar */}
-      <div className="md:hidden fixed top-0 left-0 w-full bg-blue-900 text-white p-4 flex justify-between items-center z-50">
-        <h1 className="text-xl font-bold">Water Bottle</h1>
-
-        <button onClick={() => setOpen(!open)}>
-          {open ? <X size={28} /> : <Menu size={28} />}
-        </button>
-      </div>
-
-      {/* Overlay */}
+      {/* OVERLAY MOBILE */}
       {open && (
         <div
           onClick={() => setOpen(false)}
-          className="md:hidden fixed inset-0 bg-black/50 z-40"
+          className="
+              fixed
+              inset-0
+              bg-black/40
+              z-40
+              md:hidden
+            "
         />
       )}
 
-      {/* Sidebar */}
-      <div
+      {/* SIDEBAR */}
+      <aside
         className={`
-    fixed md:static
-    top-0 left-0
-    w-64
-    h-screen
-    bg-blue-900
-    text-white
-    p-5
-    overflow-y-auto
+          fixed
+          md:static
+          top-0
+          left-0
+          h-screen
+          w-64
+          bg-blue-950
+          text-white
+          z-50
+          transition-transform
+          duration-300
+          overflow-y-auto
 
-    z-50
+          ${open ? "translate-x-0" : "-translate-x-full"}
 
-    transition-transform duration-300
-
-    ${open ? "translate-x-0" : "-translate-x-full md:translate-x-0"}
-  `}
+          md:translate-x-0
+        `}
       >
-        <h1 className="text-2xl font-bold mb-10">Water Bottle</h1>
+        {/* HEADER */}
+        <div
+          className="
+            flex
+            justify-between
+            items-center
+            p-5
+            border-b
+            border-gray-600
+          "
+        >
+          <h2 className="text-xl font-bold">Operator Panel</h2>
 
-        <div className="space-y-3">
-          {menus.map((menu, index) => (
+          {/* MOBILE CLOSE */}
+          <button onClick={() => setOpen(false)} className="md:hidden">
+            <X size={25} />
+          </button>
+        </div>
+
+        {/* MENU */}
+        <nav className="px-3 space-y-2">
+          {menus.map((menu) => (
             <Link
-              key={index}
+              key={menu.path}
               to={menu.path}
               onClick={() => setOpen(false)}
               className={`
-                flex items-center gap-3
-                p-3 rounded-lg
-                transition-all
+                flex
+                items-center
+                gap-3
+                px-4
+                py-3
+                rounded-lg
+                transition
 
                 ${
                   location.pathname === menu.path
-                    ? "bg-white text-blue-900"
+                    ? "bg-blue-600"
                     : "hover:bg-blue-800"
                 }
+
               `}
             >
               {menu.icon}
+
               <span>{menu.name}</span>
             </Link>
           ))}
-        </div>
-      </div>
+        </nav>
+      </aside>
     </>
   );
 }
