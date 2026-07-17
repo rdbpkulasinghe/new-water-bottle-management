@@ -101,19 +101,21 @@ export default function Sidebar() {
       {/* Sidebar */}
       <div
         className={`
-          fixed md:static
-          top-0 left-0
-          w-64
-          bg-blue-900 text-white
-          h-screen
-          p-5
-          overflow-y-auto
-          z-50
+    fixed md:static
+    top-0 left-0
+    w-64
+    h-screen
+    bg-blue-900
+    text-white
+    p-5
+    overflow-y-auto
 
-          transform transition-transform duration-300
+    z-50
 
-          ${open ? "translate-x-0" : "-translate-x-full md:translate-x-0"}
-        `}
+    transition-transform duration-300
+
+    ${open ? "translate-x-0" : "-translate-x-full md:translate-x-0"}
+  `}
       >
         <h1 className="text-2xl font-bold mb-10">Water Bottle</h1>
 

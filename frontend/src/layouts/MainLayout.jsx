@@ -3,14 +3,21 @@ import Navbar from "../components/Navbar";
 
 export default function MainLayout({ children }) {
   return (
-    <div className="flex">
+    <div className="flex h-screen overflow-hidden">
       <Sidebar />
 
-      <div className="flex-1 bg-gray-100 min-h-screen">
-        <Navbar />
-
-        <div className="p-6">{children}</div>
-      </div>
+      <main
+        className="
+          flex-1
+          overflow-y-auto
+          bg-gray-100
+          p-5
+          pt-20
+          md:pt-5
+        "
+      >
+        {children}
+      </main>
     </div>
   );
 }
