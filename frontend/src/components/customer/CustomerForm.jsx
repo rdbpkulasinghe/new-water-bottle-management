@@ -19,24 +19,81 @@ export default function CustomerForm({
     address: "",
   });
 
+  const [errors, setErrors] = useState({});
   const [error, setError] = useState("");
 
   useEffect(() => {
     if (editingCustomer) {
-      setFormData(editingCustomer);
+      setFormData({
+        customer_name: editingCustomer.customer_name || "",
+        contact_person: editingCustomer.contact_person || "",
+        phone: editingCustomer.phone || "",
+        email: editingCustomer.email || "",
+        address: editingCustomer.address || "",
+      });
+    } else {
+      setFormData({
+        customer_name: "",
+        contact_person: "",
+        phone: "",
+        email: "",
+        address: "",
+      });
     }
   }, [editingCustomer]);
 
   const handleChange = (e) => {
+    const { name, value } = e.target;
+
     setFormData({
       ...formData,
-      [e.target.name]: e.target.value,
+      [name]: value,
     });
+
+    setErrors({
+      ...errors,
+      [name]: "",
+    });
+  };
+
+  const validateForm = () => {
+    let newErrors = {};
+
+    if (!formData.customer_name.trim()) {
+      newErrors.customer_name = "Customer name is required";
+    }
+
+    if (!formData.phone.trim()) {
+      newErrors.phone = "Phone number is required";
+    } else if (!/^[0-9]{10}$/.test(formData.phone)) {
+      newErrors.phone = "Phone must contain 10 digits";
+    }
+
+    if (formData.email.trim()) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+        newErrors.email = "Invalid email format";
+      }
+    }
+
+    if (!formData.address.trim()) {
+      newErrors.address = "Address is required";
+    }
+
+    return newErrors;
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
     setError("");
+
+    const validationErrors = validateForm();
+
+    if (Object.keys(validationErrors).length > 0) {
+      setErrors(validationErrors);
+
+      return;
+    }
 
     try {
       if (editingCustomer) {
@@ -46,9 +103,11 @@ export default function CustomerForm({
       }
 
       const res = await getCustomers();
+
       setCustomers(res.data);
 
       setIsOpen(false);
+
       setEditingCustomer(null);
     } catch (err) {
       setError(err.response?.data?.message || "Server Error");
@@ -69,14 +128,21 @@ export default function CustomerForm({
         )}
 
         <form onSubmit={handleSubmit} className="space-y-3">
+          {/* CUSTOMER NAME */}
+
           <input
             name="customer_name"
             value={formData.customer_name}
             onChange={handleChange}
             placeholder="Customer Name"
             className="w-full border p-2 rounded"
-            required
           />
+
+          {errors.customer_name && (
+            <p className="text-red-600 text-sm">{errors.customer_name}</p>
+          )}
+
+          {/* CONTACT PERSON */}
 
           <input
             name="contact_person"
@@ -86,13 +152,22 @@ export default function CustomerForm({
             className="w-full border p-2 rounded"
           />
 
+          {/* PHONE */}
+
           <input
             name="phone"
             value={formData.phone}
             onChange={handleChange}
             placeholder="Phone"
+            type="text"
             className="w-full border p-2 rounded"
           />
+
+          {errors.phone && (
+            <p className="text-red-600 text-sm">{errors.phone}</p>
+          )}
+
+          {/* EMAIL */}
 
           <input
             name="email"
@@ -102,6 +177,12 @@ export default function CustomerForm({
             className="w-full border p-2 rounded"
           />
 
+          {errors.email && (
+            <p className="text-red-600 text-sm">{errors.email}</p>
+          )}
+
+          {/* ADDRESS */}
+
           <textarea
             name="address"
             value={formData.address}
@@ -109,6 +190,10 @@ export default function CustomerForm({
             placeholder="Address"
             className="w-full border p-2 rounded"
           />
+
+          {errors.address && (
+            <p className="text-red-600 text-sm">{errors.address}</p>
+          )}
 
           <div className="flex justify-end gap-3">
             <button
@@ -126,7 +211,7 @@ export default function CustomerForm({
               className="bg-blue-900 text-white px-4 py-2 rounded"
               type="submit"
             >
-              Save
+              {editingCustomer ? "Update" : "Save"}
             </button>
           </div>
         </form>

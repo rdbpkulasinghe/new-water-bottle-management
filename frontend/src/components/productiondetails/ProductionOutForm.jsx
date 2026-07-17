@@ -20,8 +20,9 @@ export default function ProductionOutForm({
     remarks: "",
   });
 
-  // ✅ ERROR STATE
   const [error, setError] = useState("");
+
+  const [errors, setErrors] = useState({});
 
   useEffect(() => {
     if (editingRecord) {
@@ -31,14 +32,49 @@ export default function ProductionOutForm({
         out_quantity: editingRecord.out_quantity || "",
         remarks: editingRecord.remarks || "",
       });
+    } else {
+      setFormData({
+        prod_in_id: "",
+        product_id: "",
+        product_type: "",
+        out_quantity: "",
+        remarks: "",
+      });
     }
   }, [editingRecord]);
 
   const handleChange = (e) => {
+    const { name, value } = e.target;
+
     setFormData({
       ...formData,
-      [e.target.name]: e.target.value,
+
+      [name]: value,
     });
+
+    setErrors({
+      ...errors,
+
+      [name]: "",
+    });
+  };
+
+  const validateForm = () => {
+    let newErrors = {};
+
+    if (!formData.prod_in_id) {
+      newErrors.prod_in_id = "Please select production";
+    }
+
+    if (!formData.product_type) {
+      newErrors.product_type = "Please select product type";
+    }
+
+    if (!formData.out_quantity || Number(formData.out_quantity) <= 0) {
+      newErrors.out_quantity = "Quantity must be greater than 0";
+    }
+
+    return newErrors;
   };
 
   const handleSubmit = async (e) => {
@@ -46,8 +82,19 @@ export default function ProductionOutForm({
 
     setError("");
 
+    setErrors({});
+
+    const validationErrors = validateForm();
+
+    if (Object.keys(validationErrors).length > 0) {
+      setErrors(validationErrors);
+
+      return;
+    }
+
     const payload = {
       ...formData,
+
       out_date: new Date().toISOString().split("T")[0],
     };
 
@@ -63,6 +110,7 @@ export default function ProductionOutForm({
       setRecords(res.data);
 
       setIsOpen(false);
+
       setEditingRecord(null);
     } catch (err) {
       setError(err.response?.data?.message || "Server Error");
@@ -76,7 +124,6 @@ export default function ProductionOutForm({
           {editingRecord ? "Edit Production Out" : "Add Production Out"}
         </h2>
 
-        {/* ✅ ERROR MESSAGE */}
         {error && (
           <div className="bg-red-100 text-red-700 p-2 rounded mb-3">
             {error}
@@ -84,47 +131,71 @@ export default function ProductionOutForm({
         )}
 
         <form onSubmit={handleSubmit} className="space-y-3">
-          {/* IN ID */}
+          {/* PRODUCTION IN */}
+
           <select
             name="prod_in_id"
             value={formData.prod_in_id}
             onChange={handleChange}
-            className="w-full border p-2 rounded"
-            required
+            className={`w-full border p-2 rounded ${
+              errors.prod_in_id ? "border-red-500" : ""
+            }`}
           >
             <option value="">Select Production IN</option>
+
             {productions.map((p) => (
               <option key={p.prod_in_id} value={p.prod_in_id}>
-                #{p.prod_in_id} | Target: {p.target_quantity}
+                #{p.prod_in_id}
+                {" | "}
+                Target: {p.target_quantity}
               </option>
             ))}
           </select>
 
+          {errors.prod_in_id && (
+            <p className="text-red-500 text-sm">{errors.prod_in_id}</p>
+          )}
+
           {/* PRODUCT TYPE */}
+
           <select
             name="product_type"
             value={formData.product_type}
             onChange={handleChange}
-            className="w-full border p-2 rounded"
-            required
+            className={`w-full border p-2 rounded ${
+              errors.product_type ? "border-red-500" : ""
+            }`}
           >
             <option value="">Select Product Type</option>
+
             <option value={1}>Label</option>
+
             <option value={2}>Bottle</option>
           </select>
 
-          {/* OUT QUANTITY */}
+          {errors.product_type && (
+            <p className="text-red-500 text-sm">{errors.product_type}</p>
+          )}
+
+          {/* QUANTITY */}
+
           <input
             type="number"
             name="out_quantity"
             value={formData.out_quantity}
             onChange={handleChange}
-            className="w-full border p-2 rounded"
             placeholder="Out Quantity"
-            required
+            className={`w-full border p-2 rounded ${
+              errors.out_quantity ? "border-red-500" : ""
+            }`}
           />
 
+          {errors.out_quantity && (
+            <p className="text-red-500 text-sm">{errors.out_quantity}</p>
+          )}
+
           {/* REMARKS */}
+
           <textarea
             name="remarks"
             value={formData.remarks}
@@ -134,11 +205,13 @@ export default function ProductionOutForm({
           />
 
           {/* BUTTONS */}
+
           <div className="flex justify-end gap-3 mt-4">
             <button
               type="button"
               onClick={() => {
                 setIsOpen(false);
+
                 setEditingRecord(null);
               }}
               className="bg-gray-400 text-white px-4 py-2 rounded"
@@ -150,7 +223,7 @@ export default function ProductionOutForm({
               type="submit"
               className="bg-blue-900 text-white px-4 py-2 rounded"
             >
-              Save
+              {editingRecord ? "Update" : "Save"}
             </button>
           </div>
         </form>

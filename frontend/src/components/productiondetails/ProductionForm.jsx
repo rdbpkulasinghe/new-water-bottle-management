@@ -11,6 +11,9 @@ export default function ProductionForm({ setIsOpen, refresh }) {
   const [users, setUsers] = useState([]);
   const [products, setProducts] = useState([]);
 
+  const [errors, setErrors] = useState({});
+  const [error, setError] = useState("");
+
   const [formData, setFormData] = useState({
     in_date: "",
     shift_id: "",
@@ -20,10 +23,16 @@ export default function ProductionForm({ setIsOpen, refresh }) {
     remarks: "",
   });
 
-  const [items, setItems] = useState([{ material_id: "", quantity: "" }]);
+  const [items, setItems] = useState([
+    {
+      material_id: "",
+      quantity: "",
+    },
+  ]);
 
   useEffect(() => {
     loadData();
+    loadProducts();
   }, []);
 
   const loadData = async () => {
@@ -36,100 +45,130 @@ export default function ProductionForm({ setIsOpen, refresh }) {
       setMaterials(stockRes.data);
       setUsers(userRes.data);
     } catch (err) {
-      console.log("Load error:", err);
+      console.log(err);
     }
   };
-
-  useEffect(() => {
-    loadProducts();
-  }, []);
 
   const loadProducts = async () => {
     try {
       const res = await getProducts();
-      setProducts(res.data); // IMPORTANT (.data)
-    } catch (error) {
-      console.log(error);
+
+      setProducts(res.data);
+    } catch (err) {
+      console.log(err);
     }
   };
 
   const handleChange = (e) => {
+    const { name, value } = e.target;
+
     setFormData({
       ...formData,
-      [e.target.name]: e.target.value,
+      [name]: value,
+    });
+
+    setErrors({
+      ...errors,
+      [name]: "",
+    });
+  };
+
+  const handleProductChange = (e) => {
+    setFormData({
+      ...formData,
+      product_id: Number(e.target.value),
+    });
+
+    setErrors({
+      ...errors,
+      product_id: "",
     });
   };
 
   const handleItemChange = (index, field, value) => {
-    const newItems = [...items];
-    newItems[index][field] = value;
-    setItems(newItems);
+    const data = [...items];
+
+    data[index][field] = value;
+
+    setItems(data);
+
+    setErrors({
+      ...errors,
+      [`${field}_${index}`]: "",
+    });
   };
 
   const addItem = () => {
-    setItems([...items, { material_id: "", quantity: "" }]);
+    setItems([
+      ...items,
+      {
+        material_id: "",
+        quantity: "",
+      },
+    ]);
   };
 
   const removeItem = (index) => {
+    if (items.length === 1) {
+      return;
+    }
+
     setItems(items.filter((_, i) => i !== index));
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const validateForm = () => {
+    let newErrors = {};
 
-    if (!formData.in_date) {
-      window.alert("Please select date");
-      return;
-    }
+    if (!formData.in_date) newErrors.in_date = "Date is required";
 
-    if (!formData.shift_id) {
-      window.alert("Please select shift");
-      return;
-    }
+    if (!formData.shift_id) newErrors.shift_id = "Shift is required";
 
-    if (!formData.operator_id) {
-      window.alert("Please select operator");
-      return;
-    }
+    if (!formData.operator_id) newErrors.operator_id = "Operator is required";
 
-    if (!formData.product_id) {
-      window.alert("Please select product");
-      return;
-    }
+    if (!formData.product_id) newErrors.product_id = "Product is required";
 
     if (!formData.target_quantity || Number(formData.target_quantity) <= 0) {
-      window.alert("Please enter target quantity");
-      return;
+      newErrors.target_quantity = "Target quantity must be greater than 0";
     }
 
-    for (const item of items) {
+    items.forEach((item, index) => {
       if (!item.material_id) {
-        window.alert("Please select material");
-        return;
+        newErrors[`material_${index}`] = "Material is required";
       }
 
       if (!item.quantity || Number(item.quantity) <= 0) {
-        window.alert("Please enter material quantity");
-        return;
+        newErrors[`quantity_${index}`] = "Quantity must be greater than 0";
       }
+    });
+
+    return newErrors;
+  };
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+
+    setError("");
+
+    const validationErrors = validateForm();
+
+    if (Object.keys(validationErrors).length > 0) {
+      setErrors(validationErrors);
+      return;
     }
 
-    // 🔥 ADD THIS HERE (BEFORE API CALL)
+    // CHECK STOCK
     for (const item of items) {
       const stock = materials.find(
         (m) => m.material_id === Number(item.material_id),
       );
 
-      if (!stock) continue;
+      if (stock) {
+        if (Number(item.quantity) > Number(stock.current_balance)) {
+          setError(
+            `${stock.material_name} only has ${stock.current_balance} ${stock.unit} available`,
+          );
 
-      const requestedQty = Number(item.quantity);
-      const availableQty = Number(stock.current_balance);
-
-      if (requestedQty > availableQty) {
-        alert(
-          `${stock.material_name} only has ${availableQty} ${stock.unit} in stock`,
-        );
-        return;
+          return;
+        }
       }
     }
 
@@ -137,13 +176,15 @@ export default function ProductionForm({ setIsOpen, refresh }) {
       await createProductionIn({
         ...formData,
 
-        product_id: Number(formData.product_id), // ✅ FIXED
+        product_id: Number(formData.product_id),
 
         shift_id: Number(formData.shift_id),
+
         operator_id: Number(formData.operator_id),
 
         items: items.map((i) => ({
           material_id: Number(i.material_id),
+
           quantity: Number(i.quantity),
         })),
       });
@@ -151,10 +192,10 @@ export default function ProductionForm({ setIsOpen, refresh }) {
       alert("Production Saved");
 
       refresh();
+
       setIsOpen(false);
     } catch (err) {
-      console.log(err);
-      alert(err.response?.data?.message || "Error");
+      setError(err.response?.data?.message || "Server Error");
     }
   };
 
@@ -163,8 +204,13 @@ export default function ProductionForm({ setIsOpen, refresh }) {
       <div className="bg-white p-6 rounded-xl w-full max-w-2xl">
         <h2 className="text-2xl font-bold mb-4">Add Production In</h2>
 
+        {error && (
+          <div className="bg-red-100 text-red-700 p-2 rounded">{error}</div>
+        )}
+
         <form onSubmit={handleSubmit} className="space-y-3">
           {/* DATE */}
+
           <input
             type="date"
             name="in_date"
@@ -173,7 +219,12 @@ export default function ProductionForm({ setIsOpen, refresh }) {
             className="w-full border p-2 rounded"
           />
 
+          {errors.in_date && (
+            <p className="text-red-600 text-sm">{errors.in_date}</p>
+          )}
+
           {/* SHIFT */}
+
           <select
             name="shift_id"
             value={formData.shift_id}
@@ -181,6 +232,7 @@ export default function ProductionForm({ setIsOpen, refresh }) {
             className="w-full border p-2 rounded"
           >
             <option value="">Select Shift</option>
+
             {shifts.map((s) => (
               <option key={s.shift_id} value={s.shift_id}>
                 {s.shift_name}
@@ -188,7 +240,12 @@ export default function ProductionForm({ setIsOpen, refresh }) {
             ))}
           </select>
 
-          {/* OPERATOR (FIXED) */}
+          {errors.shift_id && (
+            <p className="text-red-600 text-sm">{errors.shift_id}</p>
+          )}
+
+          {/* OPERATOR */}
+
           <select
             name="operator_id"
             value={formData.operator_id}
@@ -206,7 +263,12 @@ export default function ProductionForm({ setIsOpen, refresh }) {
               ))}
           </select>
 
+          {errors.operator_id && (
+            <p className="text-red-600 text-sm">{errors.operator_id}</p>
+          )}
+
           {/* REMARKS */}
+
           <input
             type="text"
             name="remarks"
@@ -216,86 +278,103 @@ export default function ProductionForm({ setIsOpen, refresh }) {
             className="w-full border p-2 rounded"
           />
 
-          {/* DAILY PRODUCTION TARGET */}
-          <h3 className="font-semibold mt-3">Daily Production Target</h3>
+          {/* PRODUCT */}
 
-          <div className="flex gap-2">
-            {/* product */}
-            <select
-              name="product_id"
-              value={formData.product_id}
-              onChange={(e) =>
-                setFormData({
-                  ...formData,
-                  product_id: Number(e.target.value),
-                })
-              }
-              className="w-full border p-2 rounded"
-            >
-              <option value="">Select Product</option>
+          {/* PRODUCT + TARGET QTY SAME LINE */}
 
-              {products.map((p) => (
-                <option key={p.product_id} value={p.product_id}>
-                  {p.product_name} - {p.size}
-                </option>
-              ))}
-            </select>
-            {/* Target Quantity */}
-            <input
-              type="number"
-              name="target_quantity"
-              placeholder="Target Qty"
-              value={formData.target_quantity}
-              onChange={handleChange}
-              className="border p-2 rounded w-36"
-              min="0"
-            />
-          </div>
-
-          {/* MATERIALS */}
-          <h3 className="font-bold mt-3">Materials</h3>
-
-          {items.map((item, index) => (
-            <div key={index} className="flex gap-2 mb-2">
-              {/* MATERIAL */}
+          <div className="flex gap-3">
+            {/* PRODUCT */}
+            <div className="flex-1">
               <select
-                value={item.material_id}
-                onChange={(e) =>
-                  handleItemChange(index, "material_id", e.target.value)
-                }
-                className="border p-2 flex-1"
+                value={formData.product_id}
+                onChange={handleProductChange}
+                className="w-full border p-2 rounded"
               >
-                <option value="">Material</option>
-                {materials.map((m) => (
-                  <option key={m.material_id} value={m.material_id}>
-                    {m.material_name} ({m.current_balance} {m.unit})
+                <option value="">Select Product</option>
+
+                {products.map((p) => (
+                  <option key={p.product_id} value={p.product_id}>
+                    {p.product_name} - {p.size}
                   </option>
                 ))}
               </select>
 
-              {/* QTY */}
+              {errors.product_id && (
+                <p className="text-red-600 text-sm">{errors.product_id}</p>
+              )}
+            </div>
+
+            {/* TARGET QTY */}
+            <div className="w-40">
               <input
                 type="number"
-                placeholder="Qty"
-                value={item.quantity}
-                onChange={(e) =>
-                  handleItemChange(index, "quantity", e.target.value)
-                }
-                className="border p-2 w-24"
+                name="target_quantity"
+                placeholder="Target Qty"
+                value={formData.target_quantity}
+                onChange={handleChange}
+                className="w-full border p-2 rounded"
               />
 
-              {/* REMOVE */}
-              <button
-                type="button"
-                onClick={() => removeItem(index)}
-                className="bg-red-500 text-white px-3"
-              >
-                X
-              </button>
+              {errors.target_quantity && (
+                <p className="text-red-600 text-sm">{errors.target_quantity}</p>
+              )}
+            </div>
+          </div>
+
+          <h3 className="font-bold">Materials</h3>
+
+          {items.map((item, index) => (
+            <div key={index}>
+              <div className="flex gap-2">
+                <select
+                  value={item.material_id}
+                  onChange={(e) =>
+                    handleItemChange(index, "material_id", e.target.value)
+                  }
+                  className="border p-2 flex-1"
+                >
+                  <option value="">Select Material</option>
+
+                  {materials.map((m) => (
+                    <option key={m.material_id} value={m.material_id}>
+                      {m.material_name}({m.current_balance} {m.unit})
+                    </option>
+                  ))}
+                </select>
+
+                <input
+                  type="number"
+                  placeholder="Qty"
+                  value={item.quantity}
+                  onChange={(e) =>
+                    handleItemChange(index, "quantity", e.target.value)
+                  }
+                  className="border p-2 w-28"
+                />
+
+                <button
+                  type="button"
+                  onClick={() => removeItem(index)}
+                  className="bg-red-500 text-white px-3"
+                >
+                  X
+                </button>
+              </div>
+
+              {errors[`material_${index}`] && (
+                <p className="text-red-600 text-sm">
+                  {errors[`material_${index}`]}
+                </p>
+              )}
+
+              {errors[`quantity_${index}`] && (
+                <p className="text-red-600 text-sm">
+                  {errors[`quantity_${index}`]}
+                </p>
+              )}
             </div>
           ))}
 
-          {/* ADD BUTTON */}
           <button
             type="button"
             onClick={addItem}
@@ -304,8 +383,7 @@ export default function ProductionForm({ setIsOpen, refresh }) {
             + Add Material
           </button>
 
-          {/* BUTTONS */}
-          <div className="flex justify-end gap-3 mt-4">
+          <div className="flex justify-end gap-3">
             <button
               type="button"
               onClick={() => setIsOpen(false)}

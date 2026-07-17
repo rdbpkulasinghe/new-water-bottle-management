@@ -15,6 +15,9 @@ export default function RawMaterialIn() {
 
   const [records, setRecords] = useState([]);
 
+  const [errors, setErrors] = useState({});
+  const [error, setError] = useState("");
+
   const [formData, setFormData] = useState({
     material_id: "",
     in_date: "",
@@ -33,7 +36,6 @@ export default function RawMaterialIn() {
 
   useEffect(() => {
     loadMaterials();
-
     loadRecords();
   }, []);
 
@@ -58,15 +60,61 @@ export default function RawMaterialIn() {
   };
 
   const handleChange = (e) => {
-    setFormData({
-      ...formData,
+    const { name, value } = e.target;
 
-      [e.target.name]: e.target.value,
-    });
+    setFormData((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+
+    setErrors((prev) => ({
+      ...prev,
+      [name]: "",
+    }));
+  };
+
+  const validateForm = () => {
+    let newErrors = {};
+
+    if (!formData.material_id) {
+      newErrors.material_id = "Please select material";
+    }
+
+    if (!formData.in_date) {
+      newErrors.in_date = "Date is required";
+    }
+
+    if (!formData.quantity) {
+      newErrors.quantity = "Quantity is required";
+    } else if (Number(formData.quantity) <= 0) {
+      newErrors.quantity = "Quantity must be greater than 0";
+    }
+
+    if (!formData.unit_price) {
+      newErrors.unit_price = "Unit price is required";
+    } else if (Number(formData.unit_price) <= 0) {
+      newErrors.unit_price = "Price must be greater than 0";
+    }
+
+    if (!formData.invoice_no.trim()) {
+      newErrors.invoice_no = "Invoice number is required";
+    }
+
+    return newErrors;
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    setError("");
+
+    const validationErrors = validateForm();
+
+    if (Object.keys(validationErrors).length) {
+      setErrors(validationErrors);
+
+      return;
+    }
 
     try {
       await createRawMaterialIn(formData);
@@ -83,9 +131,7 @@ export default function RawMaterialIn() {
 
       loadRecords();
     } catch (err) {
-      console.log(err);
-
-      alert("Failed to save record");
+      setError(err.response?.data?.message || "Failed to save record");
     }
   };
 
@@ -111,133 +157,139 @@ export default function RawMaterialIn() {
 
           <button
             onClick={() => exportRawMaterialInReport(selectedMonth)}
-            className="
-            bg-green-600
-            text-white
-            px-4 py-2
-            rounded
-            "
+            className="bg-green-600 text-white px-4 py-2 rounded"
           >
             Export Excel
           </button>
         </div>
       </div>
 
-      {/* FORM */}
+      {error && (
+        <div className="bg-red-100 text-red-700 p-3 rounded mb-4">{error}</div>
+      )}
 
       <form
         onSubmit={handleSubmit}
-        className="
-        bg-white
-        p-5
-        rounded-xl
-        shadow
-        mb-6
-        "
+        className="bg-white p-5 rounded-xl shadow mb-6"
       >
-        <div
-          className="
-        grid
-        grid-cols-1
-        md:grid-cols-5
-        gap-4
-        "
-        >
-          <select
-            name="material_id"
-            value={formData.material_id}
-            onChange={handleChange}
-            className="border p-3 rounded"
-            required
-          >
-            <option value="">Select Material</option>
+        <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+          {/* MATERIAL */}
 
-            {materials.map((m) => (
-              <option key={m.material_id} value={m.material_id}>
-                {m.material_name} | {m.supplier_name}
-              </option>
-            ))}
-          </select>
+          <div>
+            <select
+              name="material_id"
+              value={formData.material_id}
+              onChange={handleChange}
+              className={`border p-3 rounded w-full ${
+                errors.material_id ? "border-red-500" : ""
+              }`}
+            >
+              <option value="">Select Material</option>
 
-          <input
-            type="date"
-            name="in_date"
-            value={formData.in_date}
-            onChange={handleChange}
-            className="border p-3 rounded"
-            required
-          />
+              {materials.map((m) => (
+                <option key={m.material_id} value={m.material_id}>
+                  {m.material_name} | {m.supplier_name}
+                </option>
+              ))}
+            </select>
 
-          <input
-            type="number"
-            name="quantity"
-            placeholder="Quantity"
-            value={formData.quantity}
-            onChange={handleChange}
-            className="border p-3 rounded"
-            required
-          />
+            {errors.material_id && (
+              <p className="text-red-500 text-sm">{errors.material_id}</p>
+            )}
+          </div>
 
-          <input
-            type="number"
-            step="0.01"
-            name="unit_price"
-            placeholder="Unit Price"
-            value={formData.unit_price}
-            onChange={handleChange}
-            className="border p-3 rounded"
-            required
-          />
+          {/* DATE */}
 
-          <input
-            type="text"
-            name="invoice_no"
-            placeholder="Invoice No"
-            value={formData.invoice_no}
-            onChange={handleChange}
-            className="border p-3 rounded"
-            required
-          />
+          <div>
+            <input
+              type="date"
+              name="in_date"
+              value={formData.in_date}
+              onChange={handleChange}
+              className={`border p-3 rounded w-full ${
+                errors.in_date ? "border-red-500" : ""
+              }`}
+            />
+
+            {errors.in_date && (
+              <p className="text-red-500 text-sm">{errors.in_date}</p>
+            )}
+          </div>
+
+          {/* QUANTITY */}
+
+          <div>
+            <input
+              type="number"
+              name="quantity"
+              placeholder="Quantity"
+              value={formData.quantity}
+              onChange={handleChange}
+              className={`border p-3 rounded w-full ${
+                errors.quantity ? "border-red-500" : ""
+              }`}
+            />
+
+            {errors.quantity && (
+              <p className="text-red-500 text-sm">{errors.quantity}</p>
+            )}
+          </div>
+
+          {/* PRICE */}
+
+          <div>
+            <input
+              type="number"
+              step="0.01"
+              name="unit_price"
+              placeholder="Unit Price"
+              value={formData.unit_price}
+              onChange={handleChange}
+              className={`border p-3 rounded w-full ${
+                errors.unit_price ? "border-red-500" : ""
+              }`}
+            />
+
+            {errors.unit_price && (
+              <p className="text-red-500 text-sm">{errors.unit_price}</p>
+            )}
+          </div>
+
+          {/* INVOICE */}
+
+          <div>
+            <input
+              type="text"
+              name="invoice_no"
+              placeholder="Invoice No"
+              value={formData.invoice_no}
+              onChange={handleChange}
+              className={`border p-3 rounded w-full ${
+                errors.invoice_no ? "border-red-500" : ""
+              }`}
+            />
+
+            {errors.invoice_no && (
+              <p className="text-red-500 text-sm">{errors.invoice_no}</p>
+            )}
+          </div>
         </div>
 
-        <button
-          className="
-          mt-4
-          bg-blue-600
-          text-white
-          px-6 py-2
-          rounded
-          "
-        >
+        <button className="mt-4 bg-blue-600 text-white px-6 py-2 rounded">
           Save
         </button>
       </form>
 
-      {/* TABLE */}
-
-      <div
-        className="
-      bg-white
-      rounded-xl
-      shadow
-      overflow-x-auto
-      "
-      >
+      <div className="bg-white rounded-xl shadow overflow-x-auto">
         <table className="w-full">
           <thead>
             <tr className="border-b bg-gray-100">
               <th className="p-3 text-left">Material</th>
-
               <th className="p-3 text-left">Date</th>
-
               <th className="p-3 text-left">Qty</th>
-
               <th className="p-3 text-left">Unit Price</th>
-
               <th className="p-3 text-left">Total</th>
-
               <th className="p-3 text-left">Invoice</th>
-
               <th className="p-3 text-left">Supplier</th>
             </tr>
           </thead>

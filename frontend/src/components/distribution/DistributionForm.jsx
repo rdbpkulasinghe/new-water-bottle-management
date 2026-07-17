@@ -18,48 +18,131 @@ export default function DistributionForm({
   });
 
   const [items, setItems] = useState([
-    { product_id: "", quantity: "", unit_price: "" },
+    {
+      product_id: "",
+      quantity: "",
+      unit_price: "",
+    },
   ]);
 
+  const [errors, setErrors] = useState({});
+  const [error, setError] = useState("");
+
   const handleChange = (e) => {
+    const { name, value } = e.target;
+
     setFormData({
       ...formData,
-      [e.target.name]: e.target.value,
+      [name]: value,
+    });
+
+    setErrors({
+      ...errors,
+      [name]: "",
     });
   };
 
   const handleItemChange = (index, field, value) => {
     const data = [...items];
+
     data[index][field] = value;
+
     setItems(data);
+
+    setErrors({
+      ...errors,
+      [`${field}_${index}`]: "",
+    });
   };
 
   const addRow = () => {
-    setItems([...items, { product_id: "", quantity: "", unit_price: "" }]);
+    setItems([
+      ...items,
+      {
+        product_id: "",
+        quantity: "",
+        unit_price: "",
+      },
+    ]);
   };
 
   const removeRow = (index) => {
+    if (items.length === 1) {
+      return;
+    }
+
     const data = [...items];
+
     data.splice(index, 1);
+
     setItems(data);
+  };
+
+  const validateForm = () => {
+    let newErrors = {};
+
+    if (!formData.customer_id) {
+      newErrors.customer_id = "Customer is required";
+    }
+
+    if (!formData.distribution_date) {
+      newErrors.distribution_date = "Date is required";
+    }
+
+    items.forEach((item, index) => {
+      if (!item.product_id) {
+        newErrors[`product_${index}`] = "Product is required";
+      }
+
+      if (!item.quantity || Number(item.quantity) <= 0) {
+        newErrors[`quantity_${index}`] = "Quantity must be greater than 0";
+      }
+
+      if (!item.unit_price || Number(item.unit_price) <= 0) {
+        newErrors[`unit_price_${index}`] = "Price must be greater than 0";
+      }
+    });
+
+    return newErrors;
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
 
+    setError("");
+
+    const validationErrors = validateForm();
+
+    if (Object.keys(validationErrors).length > 0) {
+      setErrors(validationErrors);
+
+      return;
+    }
+
     try {
       await createDistribution({
         ...formData,
-        items,
-      });
 
-      setIsOpen(false);
+        customer_id: Number(formData.customer_id),
+
+        items: items.map((item) => ({
+          product_id: Number(item.product_id),
+
+          quantity: Number(item.quantity),
+
+          unit_price: Number(item.unit_price),
+        })),
+      });
 
       const response = await getDistributions();
 
       setRecords(response.data);
-    } catch (error) {
-      console.error("Distribution create error:", error);
+
+      setIsOpen(false);
+    } catch (err) {
+      console.log(err);
+
+      setError(err.response?.data?.message || "Server Error");
     }
   };
 
@@ -68,13 +151,20 @@ export default function DistributionForm({
       <div className="bg-white p-5 w-[700px] rounded">
         <h2 className="text-xl font-bold mb-3">Add Distribution</h2>
 
+        {error && (
+          <div className="bg-red-100 text-red-700 p-2 rounded mb-3">
+            {error}
+          </div>
+        )}
+
         <form onSubmit={handleSubmit}>
           {/* CUSTOMER */}
+
           <select
             name="customer_id"
             value={formData.customer_id}
             onChange={handleChange}
-            className="border p-2 w-full mb-2"
+            className="border p-2 w-full mb-1"
           >
             <option value="">Select Customer</option>
 
@@ -85,68 +175,96 @@ export default function DistributionForm({
             ))}
           </select>
 
+          {errors.customer_id && (
+            <p className="text-red-600 text-sm mb-2">{errors.customer_id}</p>
+          )}
+
           {/* DATE */}
+
           <input
             type="date"
             name="distribution_date"
             value={formData.distribution_date}
             onChange={handleChange}
-            className="border p-2 w-full mb-3"
+            className="border p-2 w-full mb-1"
           />
 
+          {errors.distribution_date && (
+            <p className="text-red-600 text-sm mb-2">
+              {errors.distribution_date}
+            </p>
+          )}
+
           {/* ITEMS */}
+
           {items.map((item, i) => (
-            <div key={i} className="grid grid-cols-4 gap-2 mb-2">
-              {/* PRODUCT */}
-              <select
-                value={item.product_id}
-                onChange={(e) =>
-                  handleItemChange(i, "product_id", e.target.value)
-                }
-                className="border p-2"
-              >
-                <option value="">Product</option>
+            <div key={i} className="mb-3">
+              <div className="grid grid-cols-4 gap-2">
+                {/* PRODUCT */}
 
-                {products.map((p) => (
-                  <option key={p.product_id} value={p.product_id}>
-                    {p.product_name} | {p.size}
-                  </option>
-                ))}
-              </select>
+                <select
+                  value={item.product_id}
+                  onChange={(e) =>
+                    handleItemChange(i, "product_id", e.target.value)
+                  }
+                  className="border p-2"
+                >
+                  <option value="">Product</option>
 
-              {/* QUANTITY */}
-              <input
-                type="number"
-                value={item.quantity}
-                onChange={(e) =>
-                  handleItemChange(i, "quantity", e.target.value)
-                }
-                className="border p-2"
-                placeholder="Qty"
-              />
+                  {products.map((p) => (
+                    <option key={p.product_id} value={p.product_id}>
+                      {p.product_name} | {p.size}
+                    </option>
+                  ))}
+                </select>
 
-              {/* PRICE */}
-              <input
-                type="number"
-                value={item.unit_price}
-                onChange={(e) =>
-                  handleItemChange(i, "unit_price", e.target.value)
-                }
-                className="border p-2"
-                placeholder="Price"
-              />
+                <input
+                  type="number"
+                  value={item.quantity}
+                  onChange={(e) =>
+                    handleItemChange(i, "quantity", e.target.value)
+                  }
+                  className="border p-2"
+                  placeholder="Qty"
+                />
 
-              <button
-                type="button"
-                onClick={() => removeRow(i)}
-                className="text-red-500 hover:bg-red-100 w-9 h-9 rounded-full flex items-center justify-center transition"
-              >
-                <Trash2 size={18} />
-              </button>
+                <input
+                  type="number"
+                  value={item.unit_price}
+                  onChange={(e) =>
+                    handleItemChange(i, "unit_price", e.target.value)
+                  }
+                  className="border p-2"
+                  placeholder="Price"
+                />
+
+                <button
+                  type="button"
+                  onClick={() => removeRow(i)}
+                  className="text-red-500"
+                >
+                  <Trash2 size={18} />
+                </button>
+              </div>
+
+              {errors[`product_${i}`] && (
+                <p className="text-red-600 text-sm">{errors[`product_${i}`]}</p>
+              )}
+
+              {errors[`quantity_${i}`] && (
+                <p className="text-red-600 text-sm">
+                  {errors[`quantity_${i}`]}
+                </p>
+              )}
+
+              {errors[`unit_price_${i}`] && (
+                <p className="text-red-600 text-sm">
+                  {errors[`unit_price_${i}`]}
+                </p>
+              )}
             </div>
           ))}
 
-          {/* ADD PRODUCT */}
           <button
             type="button"
             onClick={addRow}
@@ -155,7 +273,6 @@ export default function DistributionForm({
             + Add Product
           </button>
 
-          {/* ACTION BUTTONS */}
           <div className="flex justify-end gap-3 mt-4">
             <button
               type="button"
