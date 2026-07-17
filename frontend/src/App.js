@@ -31,6 +31,7 @@ import AdRawMaterialIn from "./pages/admin/RawMaterialIn";
 import AdDistribution from "./pages/admin/Distribution";
 import AdRawMaterial from "./pages/admin/RawMaterial";
 import AdUser from "./pages/admin/User";
+import AdProducts from "./pages/admin/Products";
 
 function App() {
   const isAuth = localStorage.getItem("token");
@@ -143,6 +144,14 @@ function App() {
           element={
             <ProtectedRoute>
               <AdUser />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/products"
+          element={
+            <ProtectedRoute>
+              <AdProducts />
             </ProtectedRoute>
           }
         />

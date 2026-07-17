@@ -81,7 +81,7 @@ export default function AdminSidebar({ open, setOpen }) {
     },
     {
       name: "Products",
-      path: "/admin/users",
+      path: "/admin/products",
       icon: Users,
     },
   ];
