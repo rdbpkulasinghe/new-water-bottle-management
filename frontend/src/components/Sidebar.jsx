@@ -75,8 +75,8 @@ export default function Sidebar({ open, setOpen }) {
       icon: <FileText size={20} />,
     },
     {
-      name: "Reports",
-      path: "/reports",
+      name: "Products",
+      path: "/Products",
       icon: <FileText size={20} />,
     },
   ];

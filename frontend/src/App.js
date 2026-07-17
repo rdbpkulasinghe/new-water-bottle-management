@@ -15,6 +15,7 @@ import Customer from "./pages/Customer";
 
 import Login from "./pages/auth/Login";
 import ProtectedRoute from "./components/ProtectedRoute";
+import Products from "./pages/Products";
 
 // ADMIN
 import AdminDashboard from "./pages/admin/Dashboard";
@@ -241,6 +242,14 @@ function App() {
           element={
             <ProtectedRoute>
               <Customer />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/products"
+          element={
+            <ProtectedRoute>
+              <Products />
             </ProtectedRoute>
           }
         />
