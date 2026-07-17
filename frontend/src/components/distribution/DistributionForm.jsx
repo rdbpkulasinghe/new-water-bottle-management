@@ -1,5 +1,8 @@
 import { useState } from "react";
-import { createDistribution } from "../../api/distributionApi";
+import {
+  createDistribution,
+  getDistributions,
+} from "../../api/distributionApi";
 
 export default function DistributionForm({
   setIsOpen,
@@ -40,16 +43,20 @@ export default function DistributionForm({
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    await createDistribution({
-      ...formData,
-      items,
-    });
+    try {
+      await createDistribution({
+        ...formData,
+        items,
+      });
 
-    setIsOpen(false);
+      setIsOpen(false);
 
-    const res = await fetch("http://localhost:5000/api/distribution");
-    const data = await res.json();
-    setRecords(data);
+      const response = await getDistributions();
+
+      setRecords(response.data);
+    } catch (error) {
+      console.error("Distribution create error:", error);
+    }
   };
 
   return (

@@ -1,5 +1,4 @@
-import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
+import DistributionInvoicePDF from "./DistributionInvoicePDF";
 
 export default function DistributionTable({
   records,
@@ -10,64 +9,15 @@ export default function DistributionTable({
   // =========================
   // DOWNLOAD PDF
   // =========================
-  const handleDownload = (record) => {
-    const invoiceNo = record.invoice_number || "PENDING";
 
-    const doc = new jsPDF();
+  const formatDate = (date) => {
+    const d = new Date(date);
 
-    // ================= HEADER =================
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(18);
-    doc.text("Water PVT LTD", 14, 18);
-
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(11);
-    doc.text("Water Distribution Invoice", 14, 26);
-
-    doc.setDrawColor(180);
-    doc.line(14, 30, 196, 30);
-
-    // ================= CUSTOMER DETAILS =================
-    doc.setFontSize(10);
-
-    doc.text(`Invoice No : ${invoiceNo}`, 14, 40);
-    doc.text(`Customer   : ${record.customer_name}`, 14, 46);
-    doc.text(`Date       : ${record.distribution_date}`, 14, 52);
-
-    // ================= TABLE =================
-    const rows = record.items.map((item) => [
-      `${item.product_name} (${item.size})`,
-      item.quantity,
-      Number(item.unit_price).toFixed(2),
-      (item.quantity * item.unit_price).toFixed(2),
-    ]);
-
-    autoTable(doc, {
-      startY: 60,
-      head: [["Product", "Qty", "Unit Price", "Total"]],
-      body: rows,
-      theme: "grid",
-      headStyles: {
-        fillColor: [41, 128, 185],
-      },
-      styles: {
-        fontSize: 10,
-      },
+    return d.toLocaleDateString("en-GB", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
     });
-
-    // ================= GRAND TOTAL =================
-    const finalY = doc.lastAutoTable.finalY + 10;
-
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(12);
-    doc.text(`Grand Total : Rs. ${record.total.toFixed(2)}`, 14, finalY);
-
-    // ================= FOOTER =================
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(10);
-    doc.text("Thank you for choosing Water PVT LTD.", 14, finalY + 12);
-
-    doc.save(`${invoiceNo}.pdf`);
   };
 
   return (
@@ -86,7 +36,9 @@ export default function DistributionTable({
 
               <p className="text-gray-600">Customer : {r.customer_name}</p>
 
-              <p className="text-gray-600">Date : {r.distribution_date}</p>
+              <p className="text-gray-600">
+                Date : {formatDate(r.distribution_date)}
+              </p>
 
               <p className="text-sm text-blue-700 font-medium">
                 Invoice : {r.invoice_number || "PENDING"}
@@ -94,12 +46,7 @@ export default function DistributionTable({
             </div>
 
             <div className="flex gap-2">
-              <button
-                onClick={() => handleDownload(r)}
-                className="bg-green-600 hover:bg-green-700 text-white px-3 py-2 rounded"
-              >
-                Download Invoice
-              </button>
+              <DistributionInvoicePDF record={r} />
 
               <button
                 onClick={() => {
