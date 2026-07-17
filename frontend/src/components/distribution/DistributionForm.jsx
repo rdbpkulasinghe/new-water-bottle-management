@@ -3,6 +3,7 @@ import {
   createDistribution,
   getDistributions,
 } from "../../api/distributionApi";
+import { Trash2 } from "lucide-react";
 
 export default function DistributionForm({
   setIsOpen,
@@ -17,11 +18,14 @@ export default function DistributionForm({
   });
 
   const [items, setItems] = useState([
-    { product_id: "", quantity: 1, unit_price: 0 },
+    { product_id: "", quantity: "", unit_price: "" },
   ]);
 
   const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
+    setFormData({
+      ...formData,
+      [e.target.name]: e.target.value,
+    });
   };
 
   const handleItemChange = (index, field, value) => {
@@ -31,7 +35,7 @@ export default function DistributionForm({
   };
 
   const addRow = () => {
-    setItems([...items, { product_id: "", quantity: 1, unit_price: 0 }]);
+    setItems([...items, { product_id: "", quantity: "", unit_price: "" }]);
   };
 
   const removeRow = (index) => {
@@ -64,85 +68,111 @@ export default function DistributionForm({
       <div className="bg-white p-5 w-[700px] rounded">
         <h2 className="text-xl font-bold mb-3">Add Distribution</h2>
 
-        {/* CUSTOMER */}
-        <select
-          name="customer_id"
-          onChange={handleChange}
-          className="border p-2 w-full mb-2"
-        >
-          <option>Select Customer</option>
-          {customers.map((c) => (
-            <option key={c.customer_id} value={c.customer_id}>
-              {c.customer_name}
-            </option>
+        <form onSubmit={handleSubmit}>
+          {/* CUSTOMER */}
+          <select
+            name="customer_id"
+            value={formData.customer_id}
+            onChange={handleChange}
+            className="border p-2 w-full mb-2"
+          >
+            <option value="">Select Customer</option>
+
+            {customers.map((c) => (
+              <option key={c.customer_id} value={c.customer_id}>
+                {c.customer_name}
+              </option>
+            ))}
+          </select>
+
+          {/* DATE */}
+          <input
+            type="date"
+            name="distribution_date"
+            value={formData.distribution_date}
+            onChange={handleChange}
+            className="border p-2 w-full mb-3"
+          />
+
+          {/* ITEMS */}
+          {items.map((item, i) => (
+            <div key={i} className="grid grid-cols-4 gap-2 mb-2">
+              {/* PRODUCT */}
+              <select
+                value={item.product_id}
+                onChange={(e) =>
+                  handleItemChange(i, "product_id", e.target.value)
+                }
+                className="border p-2"
+              >
+                <option value="">Product</option>
+
+                {products.map((p) => (
+                  <option key={p.product_id} value={p.product_id}>
+                    {p.product_name} | {p.size}
+                  </option>
+                ))}
+              </select>
+
+              {/* QUANTITY */}
+              <input
+                type="number"
+                value={item.quantity}
+                onChange={(e) =>
+                  handleItemChange(i, "quantity", e.target.value)
+                }
+                className="border p-2"
+                placeholder="Qty"
+              />
+
+              {/* PRICE */}
+              <input
+                type="number"
+                value={item.unit_price}
+                onChange={(e) =>
+                  handleItemChange(i, "unit_price", e.target.value)
+                }
+                className="border p-2"
+                placeholder="Price"
+              />
+
+              <button
+                type="button"
+                onClick={() => removeRow(i)}
+                className="text-red-500 hover:bg-red-100 w-9 h-9 rounded-full flex items-center justify-center transition"
+              >
+                <Trash2 size={18} />
+              </button>
+            </div>
           ))}
-        </select>
 
-        {/* DATE */}
-        <input
-          type="date"
-          name="distribution_date"
-          onChange={handleChange}
-          className="border p-2 w-full mb-2"
-        />
+          {/* ADD PRODUCT */}
+          <button
+            type="button"
+            onClick={addRow}
+            className="bg-green-600 text-white px-4 py-2 rounded mb-3"
+          >
+            + Add Product
+          </button>
 
-        {/* ITEMS */}
-        {items.map((item, i) => (
-          <div key={i} className="grid grid-cols-3 gap-2 mb-2">
-            <select
-              value={item.product_id}
-              onChange={(e) =>
-                handleItemChange(i, "product_id", e.target.value)
-              }
-              className="border p-2"
-            >
-              <option>Product</option>
-              {products.map((p) => (
-                <option key={p.product_id} value={p.product_id}>
-                  {p.product_name} | {p.size}
-                </option>
-              ))}
-            </select>
-
-            <input
-              type="number"
-              value={item.quantity}
-              onChange={(e) => handleItemChange(i, "quantity", e.target.value)}
-              className="border p-2"
-              placeholder="Qty"
-            />
-
-            <input
-              type="number"
-              value={item.unit_price}
-              onChange={(e) =>
-                handleItemChange(i, "unit_price", e.target.value)
-              }
-              className="border p-2"
-              placeholder="Price"
-            />
-
+          {/* ACTION BUTTONS */}
+          <div className="flex justify-end gap-3 mt-4">
             <button
               type="button"
-              onClick={() => removeRow(i)}
-              className="bg-red-500 text-white p-1"
+              onClick={() => setIsOpen(false)}
+              className="bg-gray-400 text-white px-4 py-2 rounded"
             >
-              X
+              Cancel
+            </button>
+
+            <button
+              type="submit"
+              className="bg-blue-900 text-white px-4 py-2 rounded"
+            >
+              Save
             </button>
           </div>
-        ))}
-
-        <button onClick={addRow} className="bg-green-600 text-white p-2 mb-3">
-          + Add Product
-        </button>
-
-        {/* SAVE */}
-        <button
-          onClick={handleSubmit}
-          className="bg-blue-900 text-white p-2 w-full"
-        >
-          Save
-        </button>
+        </form>
       </div>
     </div>
   );
