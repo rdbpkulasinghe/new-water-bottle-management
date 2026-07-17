@@ -1,5 +1,7 @@
 import api from "./axios";
 
+export const getAllSuppliers = () => api.get("/suppliers/all");
+
 export const getSuppliers = () => api.get("/suppliers");
 
 export const createSupplier = (data) => api.post("/suppliers", data);

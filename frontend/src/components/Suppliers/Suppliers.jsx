@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { getSuppliers, deleteSupplier } from "../../api/supplierApi";
+import { getAllSuppliers, deleteSupplier  } from "../../api/supplierApi";
 
 import SupplierTable from "../Suppliers/SupplierTable";
 import SupplierForm from "../Suppliers/SupplierForm";
@@ -19,7 +19,7 @@ export default function Suppliers() {
 
   const loadSuppliers = async () => {
     try {
-      const res = await getSuppliers();
+      const res = await getAllSuppliers();
 
       setSuppliers(res.data);
     } catch (error) {
