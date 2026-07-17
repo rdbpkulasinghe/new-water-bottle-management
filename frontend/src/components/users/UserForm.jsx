@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { getRoles } from "../../api/roleApi";
+import { createUser, updateUser } from "../../api/userApi";
 
 export default function UserForm({
   setIsOpen,
@@ -81,23 +82,17 @@ export default function UserForm({
     };
 
     try {
-      const url = editingUser
-        ? `http://localhost:5001/api/users/${editingUser.user_id}`
-        : "http://localhost:5001/api/users";
-
-      const method = editingUser ? "PUT" : "POST";
-
-      await fetch(url, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
+      if (editingUser) {
+        await updateUser(editingUser.user_id, payload);
+      } else {
+        await createUser(payload);
+      }
 
       refresh();
       setEditingUser(null);
       setIsOpen(false);
     } catch (err) {
-      console.error(err);
+      console.log(err);
     }
   };
 

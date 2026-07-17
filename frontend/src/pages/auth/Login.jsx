@@ -19,6 +19,7 @@ export default function Login() {
       // save auth data
       localStorage.setItem("token", token);
       localStorage.setItem("user", JSON.stringify(user));
+      localStorage.setItem("role_id", user.role_id);
 
       console.log("Login successful:", user);
       // role based navigation

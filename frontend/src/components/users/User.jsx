@@ -10,6 +10,10 @@ import Pagination from "../Pagination";
 export default function User() {
   const [users, setUsers] = useState([]);
 
+  const user = JSON.parse(localStorage.getItem("user"));
+
+  const isAdmin = user?.role_id === 1;
+
   const [isOpen, setIsOpen] = useState(false);
 
   const [editingUser, setEditingUser] = useState(null);
@@ -72,23 +76,20 @@ export default function User() {
       <div className="flex justify-between mb-4">
         <h2 className="text-2xl font-bold">Users</h2>
 
-        <button
-          onClick={handleAdd}
-          className="
-          bg-blue-900
-          text-white
-          px-4 py-2
-          rounded-xl
-          "
-        >
-          Add User
-        </button>
+        {isAdmin && (
+          <button
+            onClick={handleAdd}
+            className="bg-blue-900 text-white px-4 py-2 rounded-xl"
+          >
+            Add User
+          </button>
+        )}
       </div>
-
       <UserTable
         users={currentUsers}
         onEdit={handleEdit}
         onDelete={handleDelete}
+        isAdmin={isAdmin}
       />
 
       <Pagination

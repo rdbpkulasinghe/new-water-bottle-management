@@ -1,4 +1,4 @@
-export default function UserTable({ users, onEdit, onDelete }) {
+export default function UserTable({ users, onEdit, onDelete, isAdmin }) {
   return (
     <div className="overflow-x-auto bg-white rounded-xl shadow">
       <table className="w-full border-collapse">
@@ -56,19 +56,23 @@ export default function UserTable({ users, onEdit, onDelete }) {
 
               {/* ACTIONS */}
               <td className="p-3 text-center">
-                <button
-                  onClick={() => onEdit(user)}
-                  className="bg-yellow-500 text-white px-3 py-1 rounded mr-2 hover:bg-yellow-600"
-                >
-                  Edit
-                </button>
+                {isAdmin && (
+                  <>
+                    <button
+                      onClick={() => onEdit(user)}
+                      className="bg-yellow-500 text-white px-3 py-1 rounded mr-2 hover:bg-yellow-600"
+                    >
+                      Edit
+                    </button>
 
-                <button
-                  onClick={() => onDelete(user.user_id)}
-                  className="bg-red-600 text-white px-3 py-1 rounded hover:bg-red-700"
-                >
-                  Delete
-                </button>
+                    <button
+                      onClick={() => onDelete(user.user_id)}
+                      className="bg-red-600 text-white px-3 py-1 rounded hover:bg-red-700"
+                    >
+                      Delete
+                    </button>
+                  </>
+                )}
               </td>
             </tr>
           ))}
