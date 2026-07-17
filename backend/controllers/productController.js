@@ -1,100 +1,105 @@
 const db = require("../config/db");
 
 // GET ALL PRODUCTS
-const getProducts = async (req, res) => {
+exports.getProducts = async (req, res) => {
   try {
-    const [rows] = await db.query(`
-      SELECT 
-        p.product_id,
-        p.product_name,
-        p.size
-      FROM products p
-      ORDER BY p.product_id DESC
-    `);
+    const [rows] = await db.query(
+      "SELECT * FROM products ORDER BY product_id DESC",
+    );
 
     res.json(rows);
-  } catch (err) {
-    res.status(500).json({ message: err.message });
+  } catch (error) {
+    res.status(500).json({
+      message: error.message,
+    });
   }
 };
 
 // GET SINGLE PRODUCT
-const getProductById = async (req, res) => {
-  try {
-    const [rows] = await db.query(
-      `SELECT * FROM products WHERE product_id = ?`,
-      [req.params.id],
-    );
 
-    if (rows.length === 0) {
-      return res.status(404).json({ message: "Product not found" });
-    }
+exports.getProductById = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const [rows] = await db.query("SELECT * FROM products WHERE product_id=?", [
+      id,
+    ]);
 
     res.json(rows[0]);
   } catch (error) {
-    console.log(error);
-    res.status(500).json({ message: "Server Error" });
+    res.status(500).json({
+      message: error.message,
+    });
   }
 };
 
 // CREATE PRODUCT
-const createProduct = async (req, res) => {
+
+exports.createProduct = async (req, res) => {
   try {
-    const { product_name, size } = req.body;
+    const { product_name, size, status } = req.body;
 
     const [result] = await db.query(
-      `INSERT INTO products (product_name, size)
-       VALUES (?, ?)`,
-      [product_name, size],
+      `INSERT INTO products
+            (product_name,size,status)
+            VALUES(?,?,?)`,
+
+      [product_name, size, status ?? 1],
     );
 
-    res.json({
+    res.status(201).json({
       message: "Product created successfully",
       product_id: result.insertId,
     });
   } catch (error) {
-    console.log(error);
-    res.status(500).json({ message: "Server Error" });
+    res.status(500).json({
+      message: error.message,
+    });
   }
 };
 
 // UPDATE PRODUCT
-const updateProduct = async (req, res) => {
+
+exports.updateProduct = async (req, res) => {
   try {
-    const { product_name, size } = req.body;
+    const { id } = req.params;
+
+    const { product_name, size, status } = req.body;
 
     await db.query(
-      `UPDATE products
-       SET product_name = ?, size = ?
-       WHERE product_id = ?`,
-      [product_name, size, req.params.id],
+      `UPDATE products SET
+            product_name=?,
+            size=?,
+            status=?
+            WHERE product_id=?`,
+
+      [product_name, size, status, id],
     );
 
-    res.json({ message: "Product updated successfully" });
+    res.json({
+      message: "Product updated successfully",
+    });
   } catch (error) {
-    console.log(error);
-    res.status(500).json({ message: "Server Error" });
+    res.status(500).json({
+      message: error.message,
+    });
   }
 };
 
-// DELETE PRODUCT (soft delete recommended)
-const deleteProduct = async (req, res) => {
+// DELETE PRODUCT
+
+exports.deleteProduct = async (req, res) => {
   try {
-    await db.query(`UPDATE products SET status = 0 WHERE product_id = ?`, [
-      req.params.id,
-    ]);
+    const { id } = req.params;
 
-    res.json({ message: "Product deleted (soft delete)" });
+    await db.query("DELETE FROM products WHERE product_id=?", [id]);
+
+    res.json({
+      message: "Product deleted successfully",
+    });
   } catch (error) {
-    console.log(error);
-    res.status(500).json({ message: "Server Error" });
+    res.status(500).json({
+      message: error.message,
+    });
   }
-};
-
-module.exports = {
-  getProducts,
-  getProductById,
-  createProduct,
-  updateProduct,
-  deleteProduct,
 };
