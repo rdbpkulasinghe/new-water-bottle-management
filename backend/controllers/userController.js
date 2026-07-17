@@ -67,17 +67,21 @@ WHERE users.user_id = ?
 };
 
 // CREATE USER
+const bcrypt = require("bcryptjs");
+
 const createUsers = async (req, res) => {
   try {
     const { username, email, password, role_id, is_active } = req.body;
 
+    const hashedPassword = await bcrypt.hash(password, 10);
+
     const [result] = await db.query(
       `
-      INSERT INTO users 
+      INSERT INTO users
       (username, email, password, role_id, is_active)
       VALUES (?, ?, ?, ?, ?)
       `,
-      [username, email, password, role_id, is_active],
+      [username, email, hashedPassword, role_id, is_active],
     );
 
     res.status(201).json({
@@ -99,21 +103,33 @@ const updateUsers = async (req, res) => {
   try {
     const { username, email, password, role_id, is_active } = req.body;
 
-    const [result] = await db.query(
-      `UPDATE users
-       SET username=?, email=?, password=?, role_id=?, is_active=?
-       WHERE user_id=?`,
-      [username, email, password, role_id, is_active, req.params.id],
-    );
+    let hashedPassword = null;
 
-    if (result.affectedRows === 0) {
-      return res.status(404).json({
-        success: false,
-        message: "User not found",
-      });
+    if (password) {
+      hashedPassword = await bcrypt.hash(password, 10);
     }
 
-    res.status(200).json({
+    if (password) {
+      await db.query(
+        `
+        UPDATE users
+        SET username=?,email=?,password=?,role_id=?,is_active=?
+        WHERE user_id=?
+        `,
+        [username, email, hashedPassword, role_id, is_active, req.params.id],
+      );
+    } else {
+      await db.query(
+        `
+        UPDATE users
+        SET username=?,email=?,role_id=?,is_active=?
+        WHERE user_id=?
+        `,
+        [username, email, role_id, is_active, req.params.id],
+      );
+    }
+
+    res.json({
       success: true,
       message: "User updated successfully",
     });

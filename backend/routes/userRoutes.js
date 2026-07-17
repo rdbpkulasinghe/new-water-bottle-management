@@ -1,5 +1,7 @@
 const express = require("express");
 const router = express.Router();
+const verifyToken = require("../middleware/authMiddleware");
+const roleMiddleware = require("../middleware/roleMiddleware");
 
 const {
   getUsers,
@@ -17,13 +19,11 @@ router.get("/", getUsers);
 router.get("/:id", getUserById);
 
 // CREATE
-router.post("/", createUsers);
+router.post("/", verifyToken, roleMiddleware("admin"), createUsers);
 
-// UPDATE
-router.put("/:id", updateUsers);
+router.put("/:id", verifyToken, roleMiddleware("admin"), updateUsers);
 
-// DELETE
-router.delete("/:id", deleteUsers);
+router.delete("/:id", verifyToken, roleMiddleware("admin"), deleteUsers);
 
 // RESTORE (if using soft delete)
 router.patch("/restore/:id", restoreUsers);
