@@ -6,18 +6,20 @@ export default function MainLayout({ children }) {
     <div className="flex h-screen overflow-hidden">
       <Sidebar />
 
-      <main
-        className="
-          flex-1
-          overflow-y-auto
-          bg-gray-100
-          p-5
-          pt-20
-          md:pt-5
-        "
-      >
-        {children}
-      </main>
+      <div className="flex-1 flex flex-col">
+        <Navbar />
+
+        <main
+          className="
+            flex-1
+            overflow-y-auto
+            bg-gray-100
+            p-5
+          "
+        >
+          {children}
+        </main>
+      </div>
     </div>
   );
 }
