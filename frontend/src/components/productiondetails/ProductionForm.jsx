@@ -252,7 +252,7 @@ export default function ProductionForm({ setIsOpen, refresh }) {
             onChange={handleChange}
             className="w-full border p-2 rounded"
           >
-            <option value="">Select Operator</option>
+            <option value="">Select Employee</option>
 
             {users
               .filter((u) => u.role_id === 3)
