@@ -118,6 +118,7 @@ export default function ProductionOut() {
           setIsOpen={setIsOpen}
           setRecords={setRecords}
           productions={productions}
+          productionOutRecords={records}
           editingRecord={editingRecord}
           setEditingRecord={setEditingRecord}
         />

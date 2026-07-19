@@ -9,6 +9,7 @@ export default function ProductionOutForm({
   setIsOpen,
   setRecords,
   productions,
+  productionOutRecords,
   editingRecord,
   setEditingRecord,
 }) {
@@ -116,6 +117,22 @@ export default function ProductionOutForm({
       setError(err.response?.data?.message || "Server Error");
     }
   };
+  
+  const availableProductions = productions.filter((p) => {
+    const outs = productionOutRecords?.filter(
+      (out) => out.prod_in_id === p.prod_in_id,
+    );
+
+    // no production out yet
+    if (!outs || outs.length === 0) {
+      return true;
+    }
+
+    // show if any product type has remaining
+    const hasRemaining = outs.some((out) => Number(out.remaining_quantity) > 0);
+
+    return hasRemaining;
+  });
 
   return (
     <div className="fixed inset-0 bg-black/40 flex justify-center items-center">
@@ -143,7 +160,7 @@ export default function ProductionOutForm({
           >
             <option value="">Select Production IN</option>
 
-            {productions.map((p) => (
+            {availableProductions.map((p) => (
               <option key={p.prod_in_id} value={p.prod_in_id}>
                 #{p.prod_in_id}
                 {" | "}
