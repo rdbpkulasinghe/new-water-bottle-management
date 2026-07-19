@@ -12,6 +12,7 @@ const getDistributions = async (req, res) => {
     d.customer_id,
     c.customer_name,
     d.distribution_date,
+    d.book_invoice_no,
     d.remarks,
     i.invoice_number,
     i.invoice_id,
@@ -67,14 +68,15 @@ const createDistribution = async (req, res) => {
   try {
     await connection.beginTransaction();
 
-    const { customer_id, distribution_date, remarks, items } = req.body;
+    const { customer_id, distribution_date, book_invoice_no, remarks, items } =
+      req.body;
 
     // 1. insert distribution
     const [result] = await connection.query(
       `INSERT INTO distribution
-       (customer_id, distribution_date, remarks)
-       VALUES (?, ?, ?)`,
-      [customer_id, distribution_date, remarks],
+       (customer_id, distribution_date, book_invoice_no, remarks)
+       VALUES (?, ?, ?, ?)`,
+      [customer_id, distribution_date, book_invoice_no, remarks],
     );
 
     const distribution_id = result.insertId;
@@ -140,6 +142,7 @@ const exportMonthlyDistribution = async (req, res) => {
 
         d.distribution_id,
         d.distribution_date,
+        d.book_invoice_no,
         d.remarks,
 
         c.customer_name,
@@ -245,6 +248,11 @@ const exportMonthlyDistribution = async (req, res) => {
         key: "invoice_number",
         width: 20,
       },
+      {
+        header: "Book Invoice No",
+        key: "book_invoice_no",
+        width: 20,
+      },
 
       {
         header: "Remarks",
@@ -275,6 +283,8 @@ const exportMonthlyDistribution = async (req, res) => {
 
         invoice_number: row.invoice_number || "-",
 
+        book_invoice_no: row.book_invoice_no || "-",
+
         remarks: row.remarks || "-",
       });
     });
@@ -285,7 +295,7 @@ const exportMonthlyDistribution = async (req, res) => {
 
     worksheet.autoFilter = {
       from: "A1",
-      to: "J1",
+      to: "K1",
     };
 
     res.setHeader(
