@@ -2,7 +2,6 @@ import {
   LayoutDashboard,
   Boxes,
   Factory,
-  PackageCheck,
   Truck,
   FileText,
   X,

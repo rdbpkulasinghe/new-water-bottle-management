@@ -28,10 +28,10 @@ export default function Distribution() {
   const rowsPerPage = 10;
   const totalPages = Math.ceil(products.length / rowsPerPage);
 
-  const currentProducts = products.slice(
-    (currentPage - 1) * rowsPerPage,
-    currentPage * rowsPerPage,
-  );
+  //const currentProducts = products.slice(
+  // (currentPage - 1) * rowsPerPage,
+  //  currentPage * rowsPerPage,
+  // );
 
   const [isOpen, setIsOpen] = useState(false);
 

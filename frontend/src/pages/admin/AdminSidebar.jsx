@@ -6,7 +6,6 @@ import {
   Users,
   Truck,
   Factory,
-  UserRound,
   X,
   FileText,
 } from "lucide-react";
