@@ -13,7 +13,9 @@ export default function Navbar({ toggleSidebar }) {
     localStorage.removeItem("user");
     localStorage.removeItem("role");
 
-    navigate("/");
+    navigate("/", { replace: true });
+
+    window.location.reload();
   };
 
   return (
