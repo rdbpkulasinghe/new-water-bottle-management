@@ -43,6 +43,9 @@ export default function DistributionTable({
               <p className="text-sm text-blue-700 font-medium">
                 Invoice : {r.invoice_number || "PENDING"}
               </p>
+              <p className="text-sm text-blue-700 font-medium">
+                Book Invoice : {r.book_invoice_no || "-"}
+              </p>
             </div>
 
             <div className="flex gap-2">

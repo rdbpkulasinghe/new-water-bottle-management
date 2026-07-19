@@ -14,6 +14,7 @@ export default function DistributionForm({
   const [formData, setFormData] = useState({
     customer_id: "",
     distribution_date: "",
+    book_invoice_no: "",
     remarks: "",
   });
 
@@ -194,6 +195,16 @@ export default function DistributionForm({
               {errors.distribution_date}
             </p>
           )}
+
+          {/* Book invoice */}
+          <input
+            type="text"
+            name="book_invoice_no"
+            value={formData.book_invoice_no}
+            onChange={handleChange}
+            placeholder="Book Invoice No"
+            className="border p-2 w-full mb-2"
+          />
 
           {/* ITEMS */}
 

@@ -62,11 +62,13 @@ export default function DistributionInvoicePDF({ record }) {
     doc.setFont("helvetica", "normal");
     doc.setFontSize(10);
 
-    doc.text(`Invoice No : ${invoiceNo}`, 14, 74);
+    doc.text(`Book Invoice No : ${record.book_invoice_no || "-"}`, 14, 74);
 
-    doc.text(`Customer : ${record.customer_name}`, 14, 81);
+    doc.text(`Invoice No : ${invoiceNo}`, 14, 81);
 
-    doc.text(`Date : ${formatDate(record.distribution_date)}`, 14, 88);
+    doc.text(`Customer : ${record.customer_name}`, 14, 88);
+
+    doc.text(`Date : ${formatDate(record.distribution_date)}`, 14, 95);
 
     // =========================
     // ITEMS TABLE
@@ -80,7 +82,7 @@ export default function DistributionInvoicePDF({ record }) {
     ]);
 
     autoTable(doc, {
-      startY: 95,
+      startY: 105,
 
       head: [["Product", "Qty", "Unit Price", "Total"]],
 

@@ -11,6 +11,7 @@ import {
 
 import { getCustomers } from "../../api/customerApi";
 import { getProducts } from "../../api/productApi";
+import Pagination from "../../components/Pagination";
 
 export default function Distribution() {
   const [records, setRecords] = useState([]);
@@ -21,6 +22,15 @@ export default function Distribution() {
 
   const [selectedMonth, setSelectedMonth] = useState(
     new Date().toISOString().slice(0, 7),
+  );
+  const [currentPage, setCurrentPage] = useState(1);
+
+  const rowsPerPage = 10;
+  const totalPages = Math.ceil(products.length / rowsPerPage);
+
+  const currentProducts = products.slice(
+    (currentPage - 1) * rowsPerPage,
+    currentPage * rowsPerPage,
   );
 
   const [isOpen, setIsOpen] = useState(false);
@@ -129,6 +139,11 @@ export default function Distribution() {
           reload={loadAll}
         />
       )}
+      <Pagination
+        currentPage={currentPage}
+        totalPages={totalPages}
+        onPageChange={setCurrentPage}
+      />
     </div>
   );
 }
