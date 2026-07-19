@@ -143,13 +143,13 @@ export default function ProductionOutForm({
           >
             <option value="">Select Production IN</option>
 
-            {productions
-              .filter((p) => editingRecord || Number(p.remaining_quantity) > 0)
-              .map((p) => (
-                <option key={p.prod_in_id} value={p.prod_in_id}>
-                  #{p.prod_in_id} | Remaining: {p.remaining_quantity}
-                </option>
-              ))}
+            {productions.map((p) => (
+              <option key={p.prod_in_id} value={p.prod_in_id}>
+                #{p.prod_in_id}
+                {" | "}
+                Target: {p.target_quantity}
+              </option>
+            ))}
           </select>
 
           {errors.prod_in_id && (
