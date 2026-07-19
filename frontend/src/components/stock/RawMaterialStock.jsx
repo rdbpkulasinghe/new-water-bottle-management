@@ -109,7 +109,7 @@ export default function RawMaterialStock() {
                         text-white
 
                         ${
-                          stock.current_balance <= 10
+                          stock.current_balance <= 1000
                             ? "bg-red-500"
                             : "bg-green-600"
                         }
