@@ -6,6 +6,9 @@ import {
   Truck,
   FileText,
   X,
+  User,
+  Warehouse,
+  Users,
 } from "lucide-react";
 
 import { Link, useLocation } from "react-router-dom";
@@ -37,7 +40,7 @@ export default function Sidebar({ open, setOpen }) {
     {
       name: "Raw Material Stock",
       path: "/raw-material-stock",
-      icon: <PackageCheck size={20} />,
+      icon: <Warehouse size={20} />,
     },
     {
       name: "Production IN",
@@ -52,7 +55,7 @@ export default function Sidebar({ open, setOpen }) {
     {
       name: "Finished Goods",
       path: "/finished-goods",
-      icon: <PackageCheck size={20} />,
+      icon: <Warehouse size={20} />,
     },
     {
       name: "Distribution",
@@ -62,18 +65,14 @@ export default function Sidebar({ open, setOpen }) {
     {
       name: "Users",
       path: "/users",
-      icon: <Truck size={20} />,
+      icon: <User size={20} />,
     },
     {
       name: "Customer",
       path: "/customer",
-      icon: <Truck size={20} />,
+      icon: <Users size={20} />,
     },
-    {
-      name: "Reports",
-      path: "/reports",
-      icon: <FileText size={20} />,
-    },
+
     {
       name: "Products",
       path: "/Products",

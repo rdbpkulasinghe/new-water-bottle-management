@@ -8,6 +8,7 @@ import {
   Factory,
   UserRound,
   X,
+  FileText,
 } from "lucide-react";
 
 export default function AdminSidebar({ open, setOpen }) {
@@ -29,7 +30,7 @@ export default function AdminSidebar({ open, setOpen }) {
     {
       name: "Finished Goods",
       path: "/admin/finished-goods",
-      icon: Boxes,
+      icon: Warehouse,
     },
 
     {
@@ -59,7 +60,7 @@ export default function AdminSidebar({ open, setOpen }) {
     {
       name: "Suppliers",
       path: "/admin/Suppliers",
-      icon: UserRound,
+      icon: Truck,
     },
 
     {
@@ -82,7 +83,7 @@ export default function AdminSidebar({ open, setOpen }) {
     {
       name: "Products",
       path: "/admin/products",
-      icon: Users,
+      icon: FileText,
     },
   ];
 
