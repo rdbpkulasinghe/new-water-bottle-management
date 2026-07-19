@@ -33,7 +33,7 @@ const getProductionIn = async (req, res) => {
 
       WHERE pi.is_active = 1
 
-      HAVING remaining_quantity > 0
+      
 
       ORDER BY pi.prod_in_id DESC
     `);
