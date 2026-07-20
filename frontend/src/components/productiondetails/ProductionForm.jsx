@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
+
 import { getUsers } from "../../api/userApi";
 import { getShifts } from "../../api/shiftApi";
-import { getRawMaterialStock } from "../../api/rawMaterialStockApi";
+import { getProductionMaterials } from "../../api/rawMaterialStockApi";
 import { createProductionIn } from "../../api/productionApi";
 import { getProducts } from "../../api/productApi";
 
@@ -23,9 +24,12 @@ export default function ProductionForm({ setIsOpen, refresh }) {
     remarks: "",
   });
 
+  // IMPORTANT
+  // material_name_id instead of material_id
+
   const [items, setItems] = useState([
     {
-      material_id: "",
+      material_name_id: "",
       quantity: "",
     },
   ]);
@@ -38,11 +42,15 @@ export default function ProductionForm({ setIsOpen, refresh }) {
   const loadData = async () => {
     try {
       const shiftRes = await getShifts();
-      const stockRes = await getRawMaterialStock();
+
+      const stockRes = await getProductionMaterials();
+
       const userRes = await getUsers();
 
       setShifts(shiftRes.data);
+
       setMaterials(stockRes.data);
+
       setUsers(userRes.data);
     } catch (err) {
       console.log(err);
@@ -64,11 +72,13 @@ export default function ProductionForm({ setIsOpen, refresh }) {
 
     setFormData({
       ...formData,
+
       [name]: value,
     });
 
     setErrors({
       ...errors,
+
       [name]: "",
     });
   };
@@ -76,11 +86,13 @@ export default function ProductionForm({ setIsOpen, refresh }) {
   const handleProductChange = (e) => {
     setFormData({
       ...formData,
+
       product_id: Number(e.target.value),
     });
 
     setErrors({
       ...errors,
+
       product_id: "",
     });
   };
@@ -94,6 +106,7 @@ export default function ProductionForm({ setIsOpen, refresh }) {
 
     setErrors({
       ...errors,
+
       [`${field}_${index}`]: "",
     });
   };
@@ -101,17 +114,16 @@ export default function ProductionForm({ setIsOpen, refresh }) {
   const addItem = () => {
     setItems([
       ...items,
+
       {
-        material_id: "",
+        material_name_id: "",
         quantity: "",
       },
     ]);
   };
 
   const removeItem = (index) => {
-    if (items.length === 1) {
-      return;
-    }
+    if (items.length === 1) return;
 
     setItems(items.filter((_, i) => i !== index));
   };
@@ -132,7 +144,7 @@ export default function ProductionForm({ setIsOpen, refresh }) {
     }
 
     items.forEach((item, index) => {
-      if (!item.material_id) {
+      if (!item.material_name_id) {
         newErrors[`material_${index}`] = "Material is required";
       }
 
@@ -143,6 +155,7 @@ export default function ProductionForm({ setIsOpen, refresh }) {
 
     return newErrors;
   };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -152,13 +165,15 @@ export default function ProductionForm({ setIsOpen, refresh }) {
 
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
+
       return;
     }
 
-    // CHECK STOCK
+    // STOCK CHECK
+
     for (const item of items) {
       const stock = materials.find(
-        (m) => m.material_id === Number(item.material_id),
+        (m) => m.material_name_id === Number(item.material_name_id),
       );
 
       if (stock) {
@@ -183,7 +198,7 @@ export default function ProductionForm({ setIsOpen, refresh }) {
         operator_id: Number(formData.operator_id),
 
         items: items.map((i) => ({
-          material_id: Number(i.material_id),
+          material_name_id: Number(i.material_name_id),
 
           quantity: Number(i.quantity),
         })),
@@ -267,7 +282,7 @@ export default function ProductionForm({ setIsOpen, refresh }) {
             <p className="text-red-600 text-sm">{errors.operator_id}</p>
           )}
 
-          {/* REMARKS */}
+          {/* REMARK */}
 
           <input
             type="text"
@@ -278,12 +293,9 @@ export default function ProductionForm({ setIsOpen, refresh }) {
             className="w-full border p-2 rounded"
           />
 
-          {/* PRODUCT */}
-
-          {/* PRODUCT + TARGET QTY SAME LINE */}
+          {/* PRODUCT + TARGET */}
 
           <div className="flex gap-3">
-            {/* PRODUCT */}
             <div className="flex-1">
               <select
                 value={formData.product_id}
@@ -304,7 +316,6 @@ export default function ProductionForm({ setIsOpen, refresh }) {
               )}
             </div>
 
-            {/* TARGET QTY */}
             <div className="w-40">
               <input
                 type="number"
@@ -326,28 +337,44 @@ export default function ProductionForm({ setIsOpen, refresh }) {
           {items.map((item, index) => (
             <div key={index}>
               <div className="flex gap-2">
+                {/* MATERIAL */}
+
                 <select
-                  value={item.material_id}
+                  value={item.material_name_id}
                   onChange={(e) =>
-                    handleItemChange(index, "material_id", e.target.value)
+                    handleItemChange(
+                      index,
+
+                      "material_name_id",
+
+                      e.target.value,
+                    )
                   }
                   className="border p-2 flex-1"
                 >
                   <option value="">Select Material</option>
 
                   {materials.map((m) => (
-                    <option key={m.material_id} value={m.material_id}>
-                      {m.material_name}({m.current_balance} {m.unit})
+                    <option key={m.material_name_id} value={m.material_name_id}>
+                      {m.material_name} ({m.current_balance} {m.unit})
                     </option>
                   ))}
                 </select>
+
+                {/* QUANTITY */}
 
                 <input
                   type="number"
                   placeholder="Qty"
                   value={item.quantity}
                   onChange={(e) =>
-                    handleItemChange(index, "quantity", e.target.value)
+                    handleItemChange(
+                      index,
+
+                      "quantity",
+
+                      e.target.value,
+                    )
                   }
                   className="border p-2 w-28"
                 />

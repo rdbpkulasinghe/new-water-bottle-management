@@ -4,45 +4,20 @@ export default function ProductionTable({
   handleStatusChange,
   handleView,
 }) {
-  // const statusColor = (status) => {
-  //   switch (status) {
-  //     case "PENDING":
-  //       return "bg-yellow-500";
-  //     case "IN_PROGRESS":
-  //       return "bg-blue-500";
-  //     case "COMPLETED":
-  //       return "bg-green-600";
-  //     case "CANCELLED":
-  //       return "bg-red-500";
-  //     default:
-  //       return "bg-gray-400";
-  //   }
-  // };
-
-  // const getNextStatus = (status) => {
-  //   switch (status) {
-  //     case "PENDING":
-  //       return "IN_PROGRESS";
-  //     case "IN_PROGRESS":
-  //       return "COMPLETED";
-  //     default:
-  //       return status;
-  //   }
-  // };
-
-  // const handleStatusClick = (p) => {
-  //   if (p.status === "COMPLETED" || p.status === "CANCELLED") return;
-
-  //   const nextStatus = getNextStatus(p.status);
-
-  //   const confirmed = window.confirm(
-  //     `Change status from ${p.status} to ${nextStatus}?`
-  //   );
-
-  //   if (confirmed) {
-  //     handleStatusChange(p.prod_in_id, nextStatus);
-  //   }
-  // };
+  const statusColor = (status) => {
+    switch (status) {
+      case "PENDING":
+        return "bg-yellow-500";
+      case "IN_PROGRESS":
+        return "bg-blue-500";
+      case "COMPLETED":
+        return "bg-green-600";
+      case "CANCELLED":
+        return "bg-red-500";
+      default:
+        return "bg-gray-400";
+    }
+  };
 
   const confirmDelete = (id) => {
     const confirmed = window.confirm(
@@ -65,14 +40,14 @@ export default function ProductionTable({
             <th className="p-3">Shift</th>
             <th className="p-3">Operator</th>
             <th className="p-3">Remarks</th>
+            <th className="p-3">Status</th>
             <th className="p-3">Action</th>
-            {/* <th className="p-3">Status</th> */}
           </tr>
         </thead>
         <tbody>
           {productions.length === 0 ? (
             <tr>
-              <td colSpan="6" className="text-center p-5">
+              <td colSpan="7" className="text-center p-5">
                 No Productions Found
               </td>
             </tr>
@@ -84,6 +59,13 @@ export default function ProductionTable({
                 <td className="p-3">{p.shift_name}</td>
                 <td className="p-3">{p.operator_name}</td>
                 <td className="p-3">{p.remarks}</td>
+                <td className="p-3 text-center">
+                  <span
+                    className={`${statusColor(p.status)} text-white text-xs px-3 py-1 rounded`}
+                  >
+                    {p.status}
+                  </span>
+                </td>
                 <td className="p-3">
                   <div className="flex gap-2">
                     <button
