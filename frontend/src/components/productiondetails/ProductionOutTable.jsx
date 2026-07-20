@@ -71,12 +71,14 @@ export default function ProductionOutTable({
                       Edit
                     </button>
 
-                    <button
-                      onClick={() => handleDelete(r.prod_out_id)}
-                      className="bg-red-500 text-white px-3 py-1 rounded"
-                    >
-                      Delete
-                    </button>
+                    {/*
+    <button
+      onClick={() => handleDelete(r.prod_out_id)}
+      className="bg-red-500 text-white px-3 py-1 rounded"
+    >
+      Delete
+    </button>
+    */}
                   </div>
                 </td>
               </tr>

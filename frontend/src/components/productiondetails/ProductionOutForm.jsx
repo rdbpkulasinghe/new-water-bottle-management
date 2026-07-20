@@ -117,21 +117,31 @@ export default function ProductionOutForm({
       setError(err.response?.data?.message || "Server Error");
     }
   };
-  
-  const availableProductions = productions.filter((p) => {
-    const outs = productionOutRecords?.filter(
-      (out) => out.prod_in_id === p.prod_in_id,
-    );
 
-    // no production out yet
-    if (!outs || outs.length === 0) {
+  const availableProductions = productions.filter((p) => {
+    const outs =
+      productionOutRecords?.filter((out) => out.prod_in_id === p.prod_in_id) ||
+      [];
+
+    // If no output exists, show production
+    if (outs.length === 0) {
       return true;
     }
 
-    // show if any product type has remaining
-    const hasRemaining = outs.some((out) => Number(out.remaining_quantity) > 0);
+    // Check Bottle and Label separately
+    const bottleOut = outs
+      .filter((out) => Number(out.product_type) === 2)
+      .reduce((sum, out) => sum + Number(out.out_quantity), 0);
 
-    return hasRemaining;
+    const labelOut = outs
+      .filter((out) => Number(out.product_type) === 1)
+      .reduce((sum, out) => sum + Number(out.out_quantity), 0);
+
+    // Show production if either product type still has balance
+    return (
+      bottleOut < Number(p.bottle_quantity || p.target_quantity) ||
+      labelOut < Number(p.label_quantity || p.target_quantity)
+    );
   });
 
   return (
