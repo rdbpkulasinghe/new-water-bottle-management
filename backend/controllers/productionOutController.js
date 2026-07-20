@@ -1,4 +1,5 @@
 const db = require("../config/db");
+const updateProductionStatus = require("./utils/updateProductionStatus");
 
 const getProductionOut = async (req, res) => {
   try {
@@ -163,6 +164,7 @@ const createProductionOut = async (req, res) => {
     }
 
     await connection.commit();
+    await updateProductionStatus(prod_in_id);
 
     res.json({ success: true, message: "Production Out Created" });
   } catch (err) {
@@ -291,6 +293,8 @@ const updateProductionOut = async (req, res) => {
     }
 
     await connection.commit();
+    await updateProductionStatus(prod_in_id);
+
 
     res.json({ success: true, message: "Updated Successfully" });
   } catch (err) {
