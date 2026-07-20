@@ -124,45 +124,115 @@ const createProductionIn = async (req, res) => {
     const prod_in_id = result.insertId;
 
     for (let item of items) {
-      const { material_id, quantity } = item;
+      const { material_name_id, quantity } = item;
+
+      let remainingQty = quantity;
+
+      // FIFO STOCK FIND
+
+      const [stocks] = await connection.query(
+        `
+
+    SELECT
+
+      rms.stock_id,
+
+      rms.material_id,
+
+      rms.current_balance
+
+
+    FROM raw_material_stock rms
+
+
+    JOIN raw_material rm
+
+      ON rms.material_id = rm.material_id
+
+
+
+    WHERE rm.material_name_id = ?
+
+    AND rms.current_balance > 0
+
+
+
+    ORDER BY rms.stock_id ASC
+
+
+    `,
+        [material_name_id],
+      );
+
+      const totalStock = stocks.reduce(
+        (sum, stock) => sum + stock.current_balance,
+        0,
+      );
+
+      if (totalStock < quantity) {
+        await connection.rollback();
+
+        return res.status(400).json({
+          success: false,
+
+          message: "Not enough stock",
+        });
+      }
+
+      // SAVE PRODUCTION DETAIL
 
       await connection.query(
         `INSERT INTO production_in_detail
-        (prod_in_id, material_id, quantity)
-        VALUES (?, ?, ?)`,
-        [prod_in_id, material_id, quantity],
+    (prod_in_id, material_id, quantity)
+    VALUES (?, ?, ?)`,
+
+        [prod_in_id, stocks[0].material_id, quantity],
       );
 
-      const [stock] = await connection.query(
-        `SELECT * FROM raw_material_stock WHERE material_id = ?`,
-        [material_id],
-      );
+      // FIFO ISSUE
 
-      if (stock.length === 0) {
-        await connection.rollback();
-        return res.status(400).json({
-          success: false,
-          message: `Stock not found for material_id ${material_id}`,
-        });
+      for (const stock of stocks) {
+        if (remainingQty <= 0) break;
+
+        let issueQty =
+          stock.current_balance >= remainingQty
+            ? remainingQty
+            : stock.current_balance;
+
+        await connection.query(
+          `
+    INSERT INTO production_in_detail
+    (
+      prod_in_id,
+      material_id,
+      quantity
+    )
+
+    VALUES (?, ?, ?)
+
+    `,
+
+          [prod_in_id, stock.material_id, issueQty],
+        );
+
+        await connection.query(
+          `
+    UPDATE raw_material_stock
+
+    SET
+    total_issue_qty = total_issue_qty + ?,
+
+    current_balance = current_balance - ?
+
+    WHERE stock_id = ?
+
+    `,
+
+          [issueQty, issueQty, stock.stock_id],
+        );
+
+        remainingQty -= issueQty;
       }
-
-      const currentStock = stock[0].current_balance;
-
-      if (currentStock < quantity) {
-        await connection.rollback();
-        return res.status(400).json({
-          success: false,
-          message: `Not enough stock for material_id ${material_id}`,
-        });
-      }
-
-      await connection.query(
-        `UPDATE raw_material_stock
-         SET total_issue_qty = total_issue_qty + ?,
-             current_balance = current_balance - ?
-         WHERE material_id = ?`,
-        [quantity, quantity, material_id],
-      );
     }
 
     await connection.commit();
@@ -215,6 +285,42 @@ const deleteProductionIn = async (req, res) => {
       error: error.message,
     });
   }
+};
+
+const STATUS_FLOW = {
+  PENDING: ["IN_PROGRESS", "CANCELLED"],
+  IN_PROGRESS: ["COMPLETED", "CANCELLED"],
+  COMPLETED: [],
+  CANCELLED: [],
+};
+
+const updateProductionStatus = async (req, res) => {
+  const { id } = req.params;
+  const { status } = req.body;
+
+  const [rows] = await db.query(
+    `SELECT status FROM production_in WHERE prod_in_id = ?`,
+    [id],
+  );
+
+  if (!rows.length) {
+    return res.status(404).json({ message: "Not found" });
+  }
+
+  const current = rows[0].status;
+
+  if (!STATUS_FLOW[current]?.includes(status)) {
+    return res.status(400).json({
+      message: `Invalid transition: ${current} → ${status}`,
+    });
+  }
+
+  await db.query(`UPDATE production_in SET status = ? WHERE prod_in_id = ?`, [
+    status,
+    id,
+  ]);
+
+  res.json({ success: true });
 };
 
 const ExcelJS = require("exceljs");
@@ -332,5 +438,6 @@ module.exports = {
   getProductionInById,
   createProductionIn,
   deleteProductionIn,
+  updateProductionStatus,
   exportMonthlyProduction,
 };
