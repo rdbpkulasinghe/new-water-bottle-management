@@ -5,7 +5,7 @@ const getCustomers = async (req, res) => {
   try {
     const [rows] = await db.query(`
       SELECT *
-      FROM customer
+      FROM customer WHERE is_active = 1
       ORDER BY customer_id DESC
     `);
 
@@ -24,7 +24,7 @@ const getCustomerById = async (req, res) => {
 
     const [rows] = await db.query(
       `SELECT *
-       FROM customer
+       FROM customer WHERE is_active = 1
        WHERE customer_id = ?`,
       [id],
     );
@@ -115,7 +115,7 @@ const deleteCustomer = async (req, res) => {
 
     const [result] = await db.query(
       "UPDATE customer SET is_active = 0 WHERE customer_id = ?",
-      [id]
+      [id],
     );
 
     if (result.affectedRows === 0) {
@@ -129,7 +129,6 @@ const deleteCustomer = async (req, res) => {
       success: true,
       message: "Customer deleted successfully",
     });
-
   } catch (error) {
     console.log(error);
 

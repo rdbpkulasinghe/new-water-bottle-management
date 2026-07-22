@@ -9,7 +9,7 @@ const app = express();
 // Allow frontend access (React on localhost:3000)
 app.use(
   cors({
-    //origin: "http://65.1.110.191",
+    //origin: "http://sisilmin.com",
     origin: "http://localhost:3000",
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
