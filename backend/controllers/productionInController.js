@@ -179,16 +179,6 @@ const createProductionIn = async (req, res) => {
         });
       }
 
-      // SAVE PRODUCTION DETAIL
-
-      await connection.query(
-        `INSERT INTO production_in_detail
-    (prod_in_id, material_id, quantity)
-    VALUES (?, ?, ?)`,
-
-        [prod_in_id, stocks[0].material_id, quantity],
-      );
-
       // FIFO ISSUE
 
       for (const stock of stocks) {
@@ -386,8 +376,6 @@ const exportMonthlyProduction = async (req, res) => {
       { header: "Shift", key: "shift_name", width: 20 },
       { header: "Operator", key: "operator_name", width: 25 },
       { header: "Target Qty", key: "target_quantity", width: 18 },
-      { header: "Used Qty", key: "used_quantity", width: 18 },
-      { header: "Remaining Qty", key: "remaining_quantity", width: 18 },
       { header: "Status", key: "status", width: 18 },
       { header: "Remarks", key: "remarks", width: 30 },
     ];
@@ -399,8 +387,6 @@ const exportMonthlyProduction = async (req, res) => {
         shift_name: row.shift_name,
         operator_name: row.operator_name,
         target_quantity: row.target_quantity,
-        used_quantity: row.used_quantity,
-        remaining_quantity: row.remaining_quantity,
         status: row.status,
         remarks: row.remarks,
       });
