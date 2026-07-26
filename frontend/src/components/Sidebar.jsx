@@ -8,6 +8,7 @@ import {
   User,
   Warehouse,
   Users,
+  Banknote,
 } from "lucide-react";
 
 import { Link, useLocation } from "react-router-dom";
@@ -60,6 +61,11 @@ export default function Sidebar({ open, setOpen }) {
       name: "Distribution",
       path: "/distribution",
       icon: <Truck size={20} />,
+    },
+    {
+      name: "Payments",
+      path: "/payments",
+      icon: <Banknote size={20} />,
     },
     {
       name: "Users",

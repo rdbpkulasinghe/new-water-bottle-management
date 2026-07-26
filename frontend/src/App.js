@@ -16,6 +16,7 @@ import Customer from "./pages/Customer";
 import Login from "./pages/auth/Login";
 import ProtectedRoute from "./components/ProtectedRoute";
 import Products from "./pages/Products";
+import Payment from "./pages/payment";
 
 // ADMIN
 import AdminDashboard from "./pages/admin/Dashboard";
@@ -32,6 +33,7 @@ import AdDistribution from "./pages/admin/Distribution";
 import AdRawMaterial from "./pages/admin/RawMaterial";
 import AdUser from "./pages/admin/User";
 import AdProducts from "./pages/admin/Products";
+import AdPayments from "./pages/admin/payment";
 
 function App() {
   const isAuth = localStorage.getItem("token");
@@ -155,6 +157,14 @@ function App() {
             </ProtectedRoute>
           }
         />
+        <Route
+          path="/admin/payments"
+          element={
+            <ProtectedRoute>
+              <AdPayments />
+            </ProtectedRoute>
+          }
+        />
 
         <Route
           path="/suppliers"
@@ -259,6 +269,14 @@ function App() {
           element={
             <ProtectedRoute>
               <Products />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/payments"
+          element={
+            <ProtectedRoute>
+              <Payment />
             </ProtectedRoute>
           }
         />

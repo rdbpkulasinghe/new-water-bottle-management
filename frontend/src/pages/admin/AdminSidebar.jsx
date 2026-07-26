@@ -8,6 +8,7 @@ import {
   Factory,
   X,
   FileText,
+  Banknote,
 } from "lucide-react";
 
 export default function AdminSidebar({ open, setOpen }) {
@@ -54,6 +55,11 @@ export default function AdminSidebar({ open, setOpen }) {
       name: "Distribution",
       path: "/admin/distribution",
       icon: Truck,
+    },
+    {
+      name: "Payments",
+      path: "/admin/payments",
+      icon: Banknote,
     },
 
     {
