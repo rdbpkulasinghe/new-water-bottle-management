@@ -62,6 +62,10 @@ const getDistributions = async (req, res) => {
 // =========================
 // CREATE DISTRIBUTION + INVOICE
 // =========================
+// =========================
+// CREATE DISTRIBUTION + INVOICE + PAYMENT
+// =========================
+
 const createDistribution = async (req, res) => {
   const connection = await db.getConnection();
 
@@ -71,46 +75,121 @@ const createDistribution = async (req, res) => {
     const { customer_id, distribution_date, book_invoice_no, remarks, items } =
       req.body;
 
-    // 1. insert distribution
+    // 1. INSERT DISTRIBUTION
     const [result] = await connection.query(
-      `INSERT INTO distribution
-       (customer_id, distribution_date, book_invoice_no, remarks)
-       VALUES (?, ?, ?, ?)`,
+      `
+      INSERT INTO distribution
+      (
+        customer_id,
+        distribution_date,
+        book_invoice_no,
+        remarks
+      )
+      VALUES (?, ?, ?, ?)
+      `,
       [customer_id, distribution_date, book_invoice_no, remarks],
     );
 
     const distribution_id = result.insertId;
 
-    // 2. items + stock
+    // 2. INSERT ITEMS + UPDATE FINISHED STOCK
+
     for (let item of items) {
       await connection.query(
-        `INSERT INTO distribution_items
-         (distribution_id, product_id, quantity, unit_price)
-         VALUES (?, ?, ?, ?)`,
+        `
+        INSERT INTO distribution_items
+        (
+          distribution_id,
+          product_id,
+          quantity,
+          unit_price
+        )
+
+        VALUES (?, ?, ?, ?)
+
+        `,
         [distribution_id, item.product_id, item.quantity, item.unit_price],
       );
 
       await connection.query(
-        `UPDATE finished_goods_stock
-         SET current_balance = current_balance - ?
-         WHERE product_id = ?`,
+        `
+        UPDATE finished_goods_stock
+
+        SET current_balance = current_balance - ?
+
+        WHERE product_id = ?
+
+        `,
         [item.quantity, item.product_id],
       );
     }
 
-    // 3. create invoice
+    // 3. CALCULATE TOTAL AMOUNT
+
+    const [totalResult] = await connection.query(
+      `
+      SELECT 
+      SUM(quantity * unit_price) AS total_amount
+
+      FROM distribution_items
+
+      WHERE distribution_id = ?
+
+      `,
+      [distribution_id],
+    );
+
+    const totalAmount = totalResult[0].total_amount || 0;
+
+    // 4. CREATE INVOICE
+
     const invoice = await createInvoice(distribution_id, connection);
+
+    // 5. CREATE PAYMENT AUTO
+
+    // 5. CREATE PAYMENT AUTO
+
+    await connection.query(
+      `
+  INSERT INTO payments
+  (
+    distribution_id,
+    payment_status,
+    payment_method
+  )
+
+  VALUES (?, ?, ?)
+
+  `,
+      [distribution_id, "PENDING", "CASH"],
+    );
 
     await connection.commit();
 
     res.json({
       success: true,
+
+      message: "Distribution created successfully",
+
       distribution_id,
-      ...invoice,
+
+      invoice,
+
+      payment: {
+        status: "PENDING",
+        amount: totalAmount,
+      },
     });
   } catch (err) {
     await connection.rollback();
-    res.status(500).json({ message: err.message });
+
+    console.log("Create Distribution Error:", err);
+
+    res.status(500).json({
+      success: false,
+
+      message: err.message,
+    });
   } finally {
     connection.release();
   }

@@ -41,6 +41,7 @@ const invoiceRoutes = require("./routes/invoiceRoutes");
 const authRoutes = require("./routes/authRoutes");
 const materialNamesRoutes = require("./routes/materialNamesRoutes");
 const roleRoutes = require("./routes/roleRoutes");
+const paymentRoutes = require("./routes/paymentRoutes");
 
 // Base route
 app.get("/", (req, res) => {
@@ -70,6 +71,7 @@ app.use("/api/material-names", materialNamesRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/roles", roleRoutes);
 app.use("/api/dashboard", require("./routes/dashboardRoutes"));
+app.use("/api/payments", paymentRoutes);
 // ERROR HANDLING
 
 app.use((req, res) => {
