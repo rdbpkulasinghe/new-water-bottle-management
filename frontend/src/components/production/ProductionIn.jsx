@@ -41,9 +41,15 @@ export default function ProductionIn() {
   }, []);
 
   const handleDelete = async (id) => {
-    await deleteProductionIn(id);
+    try {
+      await deleteProductionIn(id);
 
-    loadData();
+      const response = await getProductionIn();
+
+      setProductions(response.data);
+    } catch (err) {
+      alert(err.response?.data?.message || "Failed to delete production");
+    }
   };
 
   const handleStatusChange = async (id, status) => {

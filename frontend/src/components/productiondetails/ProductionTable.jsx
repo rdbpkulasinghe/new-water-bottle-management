@@ -75,12 +75,22 @@ export default function ProductionTable({
                       View
                     </button>
 
-                    <button
-                      onClick={() => confirmDelete(p.prod_in_id)}
-                      className="bg-red-600 text-white px-3 py-1 rounded"
-                    >
-                      Delete
-                    </button>
+                    {p.status === "PENDING" ? (
+                      <button
+                        onClick={() => confirmDelete(p.prod_in_id)}
+                        className="bg-red-600 hover:bg-red-700 text-white px-3 py-1 rounded"
+                      >
+                        Delete
+                      </button>
+                    ) : (
+                      <button
+                        disabled
+                        className="bg-gray-300 text-gray-600 px-3 py-1 rounded cursor-not-allowed"
+                        title="Only pending production can be deleted"
+                      >
+                        Delete
+                      </button>
+                    )}
                   </div>
                 </td>
               </tr>
