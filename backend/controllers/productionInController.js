@@ -254,7 +254,8 @@ const deleteProductionIn = async (req, res) => {
 
     const { id } = req.params;
 
-    // 1. CHECK PRODUCTION
+    // 1. CHECK PRODUCTION EXISTS
+
     const [production] = await connection.query(
       `
       SELECT *
@@ -274,39 +275,89 @@ const deleteProductionIn = async (req, res) => {
       });
     }
 
-    // 2. GET USED MATERIALS
-    const [details] = await connection.query(
+    // 2. CHECK PRODUCTION OUT
+
+    const [outRows] = await connection.query(
       `
       SELECT 
-        material_id,
-        quantity
-      FROM production_in_detail
+      COALESCE(SUM(out_quantity),0) AS total_out
+
+      FROM production_out
+
       WHERE prod_in_id = ?
+
       `,
       [id],
     );
 
-    // 3. RETURN MATERIAL STOCK
+    const totalOut = Number(outRows[0].total_out);
+
+    if (totalOut > 0) {
+      await connection.rollback();
+
+      return res.status(400).json({
+        success: false,
+        message: "Cannot delete production. Production OUT already completed.",
+      });
+    }
+
+    // 3. GET USED MATERIALS
+
+    const [details] = await connection.query(
+      `
+      SELECT 
+      material_id,
+      quantity
+
+      FROM production_in_detail
+
+      WHERE prod_in_id = ?
+
+      `,
+      [id],
+    );
+
+    // 4. RETURN RAW MATERIAL STOCK
+
     for (const item of details) {
       await connection.query(
         `
         UPDATE raw_material_stock
+
         SET
         total_issue_qty = total_issue_qty - ?,
+
         current_balance = current_balance + ?
 
         WHERE material_id = ?
+
         `,
         [item.quantity, item.quantity, item.material_id],
       );
     }
 
-    // 4. SOFT DELETE PRODUCTION
+    // 5. DELETE PRODUCTION DETAILS
+
+    await connection.query(
+      `
+      DELETE FROM production_in_detail
+
+      WHERE prod_in_id = ?
+
+      `,
+      [id],
+    );
+
+    // 6. SOFT DELETE HEADER
+
     await connection.query(
       `
       UPDATE production_in
+
       SET is_active = 0
+
       WHERE prod_in_id = ?
+
       `,
       [id],
     );
@@ -315,6 +366,7 @@ const deleteProductionIn = async (req, res) => {
 
     res.status(200).json({
       success: true,
+
       message: "Production deleted and stock restored",
     });
   } catch (error) {
@@ -324,8 +376,8 @@ const deleteProductionIn = async (req, res) => {
 
     res.status(500).json({
       success: false,
-      message: "Failed to delete production",
-      error: error.message,
+
+      message: error.message,
     });
   } finally {
     connection.release();
