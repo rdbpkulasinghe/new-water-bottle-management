@@ -95,13 +95,6 @@ export default function PaymentTable({ payments, onEdit }) {
                   >
                     Edit
                   </button>
-
-                  <button
-                    onClick={() => handleDelete(p.payment_id)}
-                    className="bg-red-600 hover:bg-red-700 text-white px-3 py-1 rounded"
-                  >
-                    Delete
-                  </button>
                 </div>
               </td>
             </tr>
