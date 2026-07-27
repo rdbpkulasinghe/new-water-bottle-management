@@ -6,6 +6,7 @@ const {
   getProductionInById,
   createProductionIn,
   deleteProductionIn,
+  updateProductionIn,
   exportMonthlyProduction,
 } = require("../controllers/productionInController");
 
@@ -18,5 +19,7 @@ router.get("/:id", getProductionInById);
 router.post("/", createProductionIn);
 
 router.delete("/:id", deleteProductionIn);
+
+router.put("/:id", updateProductionIn);
 
 module.exports = router;

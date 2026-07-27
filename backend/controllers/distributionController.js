@@ -405,6 +405,11 @@ ORDER BY d.distribution_id DESC
         key: "invoice_number",
         width: 20,
       },
+      {
+        header: "Book Invoice No",
+        key: "book_invoice_no",
+        width: 20,
+      },
     ];
 
     rows.forEach((row) => {
@@ -592,6 +597,199 @@ WHERE distribution_id=?
   }
 };
 
+// =========================
+// UPDATE DISTRIBUTION
+// REVERSE OLD STOCK
+// APPLY NEW STOCK
+// =========================
+
+const updateDistribution = async (req, res) => {
+  const connection = await db.getConnection();
+
+  try {
+    await connection.beginTransaction();
+
+    const { id } = req.params;
+
+    const { customer_id, distribution_date, book_invoice_no, remarks, items } =
+      req.body;
+
+    // =========================
+    // GET OLD ITEMS
+    // =========================
+
+    const [oldItems] = await connection.query(
+      `
+      SELECT
+
+      product_id,
+      quantity
+
+      FROM distribution_items
+
+      WHERE distribution_id=?
+
+      AND is_active=1
+
+      `,
+      [id],
+    );
+
+    // =========================
+    // RESTORE OLD STOCK
+    // =========================
+
+    for (const item of oldItems) {
+      await connection.query(
+        `
+        UPDATE finished_goods_stock
+
+        SET current_balance =
+        current_balance + ?
+
+        WHERE product_id=?
+
+        `,
+        [item.quantity, item.product_id],
+      );
+    }
+
+    // =========================
+    // REMOVE OLD ITEMS
+    // =========================
+
+    await connection.query(
+      `
+      UPDATE distribution_items
+
+      SET is_active=0
+
+      WHERE distribution_id=?
+
+      `,
+      [id],
+    );
+
+    // =========================
+    // UPDATE HEADER
+    // =========================
+
+    await connection.query(
+      `
+      UPDATE distribution
+
+      SET
+
+      customer_id=?,
+
+      distribution_date=?,
+
+      book_invoice_no=?,
+
+      remarks=?
+
+      WHERE distribution_id=?
+
+      `,
+      [customer_id, distribution_date, book_invoice_no, remarks, id],
+    );
+
+    // =========================
+    // INSERT NEW ITEMS
+    // REDUCE STOCK
+    // =========================
+
+    for (const item of items) {
+      // CHECK STOCK
+
+      const [stock] = await connection.query(
+        `
+        SELECT current_balance
+
+        FROM finished_goods_stock
+
+        WHERE product_id=?
+
+        FOR UPDATE
+
+        `,
+        [item.product_id],
+      );
+
+      if (stock.length === 0) {
+        throw new Error(`Stock not found ${item.product_id}`);
+      }
+
+      const available = Number(stock[0].current_balance);
+
+      if (available < Number(item.quantity)) {
+        throw new Error(
+          `
+          Insufficient stock.
+          Available ${available}
+          Requested ${item.quantity}
+          `,
+        );
+      }
+
+      // INSERT NEW ITEM
+
+      await connection.query(
+        `
+        INSERT INTO distribution_items
+
+        (
+          distribution_id,
+          product_id,
+          quantity,
+          unit_price,
+          is_active
+        )
+
+        VALUES(?,?,?,?,1)
+
+        `,
+        [id, item.product_id, item.quantity, item.unit_price],
+      );
+
+      // REDUCE NEW STOCK
+
+      await connection.query(
+        `
+        UPDATE finished_goods_stock
+
+        SET current_balance =
+        current_balance - ?
+
+        WHERE product_id=?
+
+        `,
+        [item.quantity, item.product_id],
+      );
+    }
+
+    await connection.commit();
+
+    res.json({
+      success: true,
+
+      message: "Distribution updated successfully",
+    });
+  } catch (err) {
+    await connection.rollback();
+
+    console.log(err);
+
+    res.status(500).json({
+      success: false,
+
+      message: err.message,
+    });
+  } finally {
+    connection.release();
+  }
+};
+
 module.exports = {
   getDistributions,
 
@@ -600,4 +798,5 @@ module.exports = {
   deleteDistribution,
 
   exportMonthlyDistribution,
+  updateDistribution,
 };

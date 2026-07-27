@@ -247,26 +247,79 @@ const createProductionIn = async (req, res) => {
 };
 
 const deleteProductionIn = async (req, res) => {
+  const connection = await db.getConnection();
+
   try {
+    await connection.beginTransaction();
+
     const { id } = req.params;
 
-    const [result] = await db.query(
-      "UPDATE production_in SET is_active = 0 WHERE prod_in_id = ?",
+    // 1. CHECK PRODUCTION
+    const [production] = await connection.query(
+      `
+      SELECT *
+      FROM production_in
+      WHERE prod_in_id = ?
+      AND is_active = 1
+      `,
       [id],
     );
 
-    if (result.affectedRows === 0) {
+    if (production.length === 0) {
+      await connection.rollback();
+
       return res.status(404).json({
         success: false,
         message: "Production not found",
       });
     }
 
+    // 2. GET USED MATERIALS
+    const [details] = await connection.query(
+      `
+      SELECT 
+        material_id,
+        quantity
+      FROM production_in_detail
+      WHERE prod_in_id = ?
+      `,
+      [id],
+    );
+
+    // 3. RETURN MATERIAL STOCK
+    for (const item of details) {
+      await connection.query(
+        `
+        UPDATE raw_material_stock
+        SET
+        total_issue_qty = total_issue_qty - ?,
+        current_balance = current_balance + ?
+
+        WHERE material_id = ?
+        `,
+        [item.quantity, item.quantity, item.material_id],
+      );
+    }
+
+    // 4. SOFT DELETE PRODUCTION
+    await connection.query(
+      `
+      UPDATE production_in
+      SET is_active = 0
+      WHERE prod_in_id = ?
+      `,
+      [id],
+    );
+
+    await connection.commit();
+
     res.status(200).json({
       success: true,
-      message: "Production deleted successfully",
+      message: "Production deleted and stock restored",
     });
   } catch (error) {
+    await connection.rollback();
+
     console.log(error);
 
     res.status(500).json({
@@ -274,6 +327,8 @@ const deleteProductionIn = async (req, res) => {
       message: "Failed to delete production",
       error: error.message,
     });
+  } finally {
+    connection.release();
   }
 };
 
@@ -282,6 +337,185 @@ const STATUS_FLOW = {
   IN_PROGRESS: ["COMPLETED", "CANCELLED"],
   COMPLETED: [],
   CANCELLED: [],
+};
+
+const updateProductionIn = async (req, res) => {
+  const connection = await db.getConnection();
+
+  try {
+    await connection.beginTransaction();
+
+    const { id } = req.params;
+
+    const {
+      in_date,
+      shift_id,
+      operator_id,
+      remarks,
+      items,
+      product_id,
+      target_quantity,
+    } = req.body;
+
+    // 1. GET OLD DETAILS
+    const [oldDetails] = await connection.query(
+      `
+      SELECT 
+        material_id,
+        quantity
+      FROM production_in_detail
+      WHERE prod_in_id = ?
+      `,
+      [id],
+    );
+
+    // 2. RETURN OLD STOCK
+    for (const item of oldDetails) {
+      await connection.query(
+        `
+        UPDATE raw_material_stock
+        SET
+        total_issue_qty = total_issue_qty - ?,
+        current_balance = current_balance + ?
+
+        WHERE material_id = ?
+        `,
+        [item.quantity, item.quantity, item.material_id],
+      );
+    }
+
+    // 3. REMOVE OLD DETAILS
+
+    await connection.query(
+      `
+      DELETE FROM production_in_detail
+      WHERE prod_in_id = ?
+      `,
+      [id],
+    );
+
+    // 4. UPDATE HEADER
+
+    await connection.query(
+      `
+      UPDATE production_in
+      SET
+      in_date=?,
+      shift_id=?,
+      operator_id=?,
+      remarks=?,
+      product_id=?,
+      target_quantity=?
+
+      WHERE prod_in_id=?
+      `,
+      [
+        in_date,
+        shift_id,
+        operator_id,
+        remarks,
+        product_id,
+        target_quantity,
+        id,
+      ],
+    );
+
+    // 5. INSERT NEW MATERIALS (FIFO)
+
+    for (const item of items) {
+      const { material_name_id, quantity } = item;
+
+      let remainingQty = quantity;
+
+      const [stocks] = await connection.query(
+        `
+        SELECT
+          rms.stock_id,
+          rms.material_id,
+          rms.current_balance
+
+        FROM raw_material_stock rms
+
+        JOIN raw_material rm
+        ON rms.material_id = rm.material_id
+
+        WHERE rm.material_name_id = ?
+        AND rms.current_balance > 0
+
+        ORDER BY rms.stock_id ASC
+
+        `,
+        [material_name_id],
+      );
+
+      const totalStock = stocks.reduce((sum, s) => sum + s.current_balance, 0);
+
+      if (totalStock < quantity) {
+        await connection.rollback();
+
+        return res.status(400).json({
+          message: "Not enough stock",
+        });
+      }
+
+      for (const stock of stocks) {
+        if (remainingQty <= 0) break;
+
+        let issueQty =
+          stock.current_balance >= remainingQty
+            ? remainingQty
+            : stock.current_balance;
+
+        await connection.query(
+          `
+          INSERT INTO production_in_detail
+          (
+          prod_in_id,
+          material_id,
+          quantity
+          )
+
+          VALUES(?,?,?)
+          `,
+          [id, stock.material_id, issueQty],
+        );
+
+        await connection.query(
+          `
+          UPDATE raw_material_stock
+
+          SET
+          total_issue_qty = total_issue_qty + ?,
+          current_balance = current_balance - ?
+
+          WHERE stock_id=?
+
+          `,
+          [issueQty, issueQty, stock.stock_id],
+        );
+
+        remainingQty -= issueQty;
+      }
+    }
+
+    await connection.commit();
+
+    res.json({
+      success: true,
+      message: "Production updated successfully",
+    });
+  } catch (error) {
+    await connection.rollback();
+
+    console.log(error);
+
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  } finally {
+    connection.release();
+  }
 };
 
 const updateProductionStatus = async (req, res) => {
@@ -424,6 +658,7 @@ module.exports = {
   getProductionInById,
   createProductionIn,
   deleteProductionIn,
+  updateProductionIn,
   updateProductionStatus,
   exportMonthlyProduction,
 };
