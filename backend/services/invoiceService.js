@@ -1,44 +1,173 @@
+const db = require("../config/db");
+
+// =========================
+// CREATE INVOICE (AUTO)
+// =========================
+
 const createInvoice = async (distribution_id, connection) => {
-  // 1. calculate total
-  const [items] = await connection.query(
-    `SELECT * FROM distribution_items WHERE distribution_id=?`,
+  // GET DISTRIBUTION DETAILS
+
+  const [distribution] = await connection.query(
+    `
+    SELECT
+
+    book_invoice_no
+
+    FROM distribution
+
+    WHERE distribution_id = ?
+
+    AND is_active = 1
+
+    `,
+
     [distribution_id],
   );
 
-  const subtotal = items.reduce((sum, i) => sum + i.quantity * i.unit_price, 0);
+  if (distribution.length === 0) {
+    throw new Error("Distribution not found");
+  }
+
+  const book_invoice_no = distribution[0].book_invoice_no;
+
+  // GET ACTIVE DISTRIBUTION ITEMS
+
+  const [items] = await connection.query(
+    `
+    SELECT
+
+    id,
+
+    product_id,
+
+    quantity,
+
+    unit_price
+
+
+    FROM distribution_items
+
+
+    WHERE distribution_id = ?
+
+    AND is_active = 1
+
+
+    `,
+
+    [distribution_id],
+  );
+
+  if (items.length === 0) {
+    throw new Error("No active items found");
+  }
+
+  // CALCULATE TOTAL
+
+  let subtotal = 0;
+
+  items.forEach((item) => {
+    subtotal += Number(item.quantity) * Number(item.unit_price);
+  });
 
   const grand_total = subtotal;
 
-  // 2. invoice number (simple version)
+  // GENERATE INVOICE NUMBER
+
   const invoice_number = "INV-" + String(distribution_id).padStart(6, "0");
 
-  // 3. insert invoice
-  const [result] = await connection.query(
-    `INSERT INTO invoice
-     (distribution_id, invoice_number, subtotal, grand_total)
-     VALUES (?, ?, ?, ?)`,
-    [distribution_id, invoice_number, subtotal, grand_total],
+  // INSERT INVOICE
+
+  const [invoiceResult] = await connection.query(
+    `
+    INSERT INTO invoice
+
+
+    (
+
+    distribution_id,
+
+    invoice_number,
+
+    book_invoice_no,
+
+    subtotal,
+
+    grand_total,
+
+    is_active
+
+
+    )
+
+
+    VALUES(?,?,?,?,?,1)
+
+    `,
+
+    [distribution_id, invoice_number, book_invoice_no, subtotal, grand_total],
   );
 
-  const invoice_id = result.insertId;
+  const invoice_id = invoiceResult.insertId;
 
-  // 4. insert invoice items
-  for (let i of items) {
+  // INSERT INVOICE ITEMS
+
+  for (const item of items) {
     await connection.query(
-      `INSERT INTO invoice_items
-       (invoice_id, product_id, quantity, unit_price, total)
-       VALUES (?, ?, ?, ?, ?)`,
+      `
+      INSERT INTO invoice_items
+
+
+      (
+
+      invoice_id,
+
+      product_id,
+
+      quantity,
+
+      unit_price,
+
+      total,
+
+      is_active
+
+
+      )
+
+
+      VALUES(?,?,?,?,?,1)
+
+
+      `,
+
       [
         invoice_id,
-        i.product_id,
-        i.quantity,
-        i.unit_price,
-        i.quantity * i.unit_price,
+
+        item.product_id,
+
+        item.quantity,
+
+        item.unit_price,
+
+        Number(item.quantity) * Number(item.unit_price),
       ],
     );
   }
 
-  return { invoice_id, invoice_number };
+  return {
+    invoice_id,
+
+    invoice_number,
+
+    book_invoice_no,
+
+    subtotal,
+
+    grand_total,
+  };
 };
 
-module.exports = { createInvoice };
+module.exports = {
+  createInvoice,
+};

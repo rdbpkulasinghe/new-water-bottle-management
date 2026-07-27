@@ -1,69 +1,95 @@
 const db = require("../config/db");
 const { createInvoice } = require("../services/invoiceService");
+const ExcelJS = require("exceljs");
 
 // =========================
 // GET ALL DISTRIBUTIONS
 // =========================
+
 const getDistributions = async (req, res) => {
   try {
     const [headers] = await db.query(`
-  SELECT 
-    d.distribution_id,
-    d.customer_id,
-    c.customer_name,
-    d.distribution_date,
-    d.book_invoice_no,
-    d.remarks,
-    i.invoice_number,
-    i.invoice_id,
-    i.grand_total
-  FROM distribution d
-  JOIN customer c ON d.customer_id = c.customer_id
-  LEFT JOIN invoice i 
-    ON i.distribution_id = d.distribution_id
-  ORDER BY d.distribution_id DESC
-`);
+      SELECT
+
+      d.distribution_id,
+      d.customer_id,
+      c.customer_name,
+      d.distribution_date,
+      d.book_invoice_no,
+      d.remarks,
+
+      i.invoice_number,
+      i.invoice_id,
+      i.grand_total
+
+      FROM distribution d
+
+      INNER JOIN customer c
+      ON d.customer_id = c.customer_id
+
+      LEFT JOIN invoice i
+      ON d.distribution_id = i.distribution_id
+      AND i.is_active = 1
+
+      WHERE d.is_active = 1
+
+      ORDER BY d.distribution_id DESC
+    `);
 
     const [items] = await db.query(`
-      SELECT 
-        di.distribution_id,
-        di.product_id,
-        p.product_name,
-        p.size,
-        di.quantity,
-        di.unit_price
+      SELECT
+
+      di.distribution_id,
+      di.product_id,
+
+      p.product_name,
+      p.size,
+
+      di.quantity,
+      di.unit_price
+
       FROM distribution_items di
-      JOIN products p ON di.product_id = p.product_id
+
+      INNER JOIN products p
+      ON di.product_id = p.product_id
+
+      WHERE di.is_active = 1
     `);
 
     const result = headers.map((h) => {
       const relatedItems = items.filter(
-        (i) => i.distribution_id === h.distribution_id,
+        (item) => item.distribution_id === h.distribution_id,
       );
 
       const total = relatedItems.reduce(
-        (sum, i) => sum + i.quantity * i.unit_price,
+        (sum, item) => sum + Number(item.quantity) * Number(item.unit_price),
         0,
       );
 
       return {
         ...h,
+
         items: relatedItems,
+
         total,
       };
     });
 
     res.json(result);
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    console.log(err);
+
+    res.status(500).json({
+      message: err.message,
+    });
   }
 };
 
 // =========================
-// CREATE DISTRIBUTION + INVOICE
-// =========================
-// =========================
-// CREATE DISTRIBUTION + INVOICE + PAYMENT
+// CREATE DISTRIBUTION
+// + STOCK REDUCE
+// + INVOICE
+// + PAYMENT
 // =========================
 
 const createDistribution = async (req, res) => {
@@ -72,95 +98,136 @@ const createDistribution = async (req, res) => {
   try {
     await connection.beginTransaction();
 
-    const { customer_id, distribution_date, book_invoice_no, remarks, items } =
-      req.body;
+    const {
+      customer_id,
 
-    // 1. INSERT DISTRIBUTION
+      distribution_date,
+
+      book_invoice_no,
+
+      remarks,
+
+      items,
+    } = req.body;
+
+    // CREATE HEADER
+
     const [result] = await connection.query(
       `
-      INSERT INTO distribution
-      (
-        customer_id,
-        distribution_date,
-        book_invoice_no,
-        remarks
-      )
-      VALUES (?, ?, ?, ?)
-      `,
+INSERT INTO distribution
+
+(
+customer_id,
+distribution_date,
+book_invoice_no,
+remarks,
+is_active
+)
+
+VALUES(?,?,?,?,1)
+
+`,
+
       [customer_id, distribution_date, book_invoice_no, remarks],
     );
 
     const distribution_id = result.insertId;
 
-    // 2. INSERT ITEMS + UPDATE FINISHED STOCK
+    // INSERT ITEMS + REDUCE STOCK
 
-    for (let item of items) {
+    for (const item of items) {
+      // CHECK STOCK
+
+      const [stock] = await connection.query(
+        `
+SELECT
+
+current_balance
+
+FROM finished_goods_stock
+
+WHERE product_id = ?
+
+FOR UPDATE
+
+`,
+
+        [item.product_id],
+      );
+
+      if (stock.length === 0) {
+        throw new Error(`Stock not found for product ${item.product_id}`);
+      }
+
+      const available = Number(stock[0].current_balance);
+
+      if (available < Number(item.quantity)) {
+        throw new Error(
+          `Insufficient stock.
+Available ${available},
+Requested ${item.quantity}`,
+        );
+      }
+
+      // INSERT DISTRIBUTION ITEM
+
       await connection.query(
         `
-        INSERT INTO distribution_items
-        (
-          distribution_id,
-          product_id,
-          quantity,
-          unit_price
-        )
+INSERT INTO distribution_items
 
-        VALUES (?, ?, ?, ?)
+(
+distribution_id,
+product_id,
+quantity,
+unit_price,
+is_active
+)
 
-        `,
+VALUES(?,?,?,?,1)
+
+`,
+
         [distribution_id, item.product_id, item.quantity, item.unit_price],
       );
 
+      // REDUCE STOCK
+
       await connection.query(
         `
-        UPDATE finished_goods_stock
+UPDATE finished_goods_stock
 
-        SET current_balance = current_balance - ?
+SET current_balance =
+current_balance - ?
 
-        WHERE product_id = ?
+WHERE product_id = ?
 
-        `,
+`,
+
         [item.quantity, item.product_id],
       );
     }
 
-    // 3. CALCULATE TOTAL AMOUNT
-
-    const [totalResult] = await connection.query(
-      `
-      SELECT 
-      SUM(quantity * unit_price) AS total_amount
-
-      FROM distribution_items
-
-      WHERE distribution_id = ?
-
-      `,
-      [distribution_id],
-    );
-
-    const totalAmount = totalResult[0].total_amount || 0;
-
-    // 4. CREATE INVOICE
+    // CREATE INVOICE
 
     const invoice = await createInvoice(distribution_id, connection);
 
-    // 5. CREATE PAYMENT AUTO
-
-    // 5. CREATE PAYMENT AUTO
+    // CREATE PAYMENT
 
     await connection.query(
       `
-  INSERT INTO payments
-  (
-    distribution_id,
-    payment_status,
-    payment_method
-  )
+INSERT INTO payments
 
-  VALUES (?, ?, ?)
+(
+distribution_id,
+payment_status,
+payment_method,
+is_active
+)
 
-  `,
+VALUES(?,?,?,1)
+
+`,
+
       [distribution_id, "PENDING", "CASH"],
     );
 
@@ -174,11 +241,6 @@ const createDistribution = async (req, res) => {
       distribution_id,
 
       invoice,
-
-      payment: {
-        status: "PENDING",
-        amount: totalAmount,
-      },
     });
   } catch (err) {
     await connection.rollback();
@@ -195,89 +257,105 @@ const createDistribution = async (req, res) => {
   }
 };
 
-//export
-
-const ExcelJS = require("exceljs");
-
 // =========================
-// EXPORT MONTHLY DISTRIBUTION
+// EXPORT MONTHLY
 // =========================
 
 const exportMonthlyDistribution = async (req, res) => {
   try {
     const { month } = req.query;
 
-    if (!month) {
-      return res.status(400).json({
-        success: false,
-        message: "Month is required",
-      });
-    }
-
     const [rows] = await db.query(
       `
 
-      SELECT
+SELECT
 
-        d.distribution_id,
-        d.distribution_date,
-        d.book_invoice_no,
-        d.remarks,
+d.distribution_id,
 
-        c.customer_name,
+d.distribution_date,
 
-        p.product_name,
-        p.size,
+d.book_invoice_no,
 
-        di.quantity,
-        di.unit_price,
-
-        (di.quantity * di.unit_price) AS total_price,
-
-        i.invoice_number
+d.remarks,
 
 
-      FROM distribution d
+c.customer_name,
 
 
-      LEFT JOIN customer c
-        ON d.customer_id = c.customer_id
+p.product_name,
+
+p.size,
 
 
-      LEFT JOIN distribution_items di
-        ON d.distribution_id = di.distribution_id
+di.quantity,
+
+di.unit_price,
 
 
-      LEFT JOIN products p
-        ON di.product_id = p.product_id
+(di.quantity * di.unit_price)
+AS total_price,
 
 
-      LEFT JOIN invoice i
-        ON i.distribution_id = d.distribution_id
+i.invoice_number
 
 
-      WHERE DATE_FORMAT(
-        d.distribution_date,
-        '%Y-%m'
-      ) = ?
+
+FROM distribution d
 
 
-      ORDER BY d.distribution_id DESC
+LEFT JOIN customer c
+
+ON d.customer_id=c.customer_id
 
 
-    `,
+
+LEFT JOIN distribution_items di
+
+ON d.distribution_id=di.distribution_id
+
+AND di.is_active=1
+
+
+
+LEFT JOIN products p
+
+ON di.product_id=p.product_id
+
+
+
+LEFT JOIN invoice i
+
+ON d.distribution_id=i.distribution_id
+
+AND i.is_active=1
+
+
+
+WHERE d.is_active=1
+
+AND DATE_FORMAT(
+d.distribution_date,
+'%Y-%m'
+)=?
+
+
+ORDER BY d.distribution_id DESC
+
+
+`,
+
       [month],
     );
 
     const workbook = new ExcelJS.Workbook();
 
-    const worksheet = workbook.addWorksheet("Distribution Report");
+    const sheet = workbook.addWorksheet("Distribution Report");
 
-    worksheet.columns = [
+    sheet.columns = [
       {
-        header: "Distribution ID",
+        header: "ID",
         key: "distribution_id",
-        width: 15,
+        width: 10,
       },
 
       {
@@ -311,7 +389,7 @@ const exportMonthlyDistribution = async (req, res) => {
       },
 
       {
-        header: "Unit Price",
+        header: "Price",
         key: "unit_price",
         width: 15,
       },
@@ -323,102 +401,203 @@ const exportMonthlyDistribution = async (req, res) => {
       },
 
       {
-        header: "Invoice No",
+        header: "Invoice",
         key: "invoice_number",
         width: 20,
-      },
-      {
-        header: "Book Invoice No",
-        key: "book_invoice_no",
-        width: 20,
-      },
-
-      {
-        header: "Remarks",
-        key: "remarks",
-        width: 25,
       },
     ];
 
     rows.forEach((row) => {
-      worksheet.addRow({
-        distribution_id: row.distribution_id,
-
-        distribution_date: row.distribution_date
-          ? new Date(row.distribution_date).toISOString().split("T")[0]
-          : "",
-
-        customer_name: row.customer_name || "-",
-
-        product_name: row.product_name || "-",
-
-        size: row.size || "-",
-
-        quantity: row.quantity,
-
-        unit_price: row.unit_price,
-
-        total_price: row.total_price,
-
-        invoice_number: row.invoice_number || "-",
-
-        book_invoice_no: row.book_invoice_no || "-",
-
-        remarks: row.remarks || "-",
-      });
+      sheet.addRow(row);
     });
 
-    worksheet.getRow(1).font = {
+    sheet.getRow(1).font = {
       bold: true,
-    };
-
-    worksheet.autoFilter = {
-      from: "A1",
-      to: "K1",
     };
 
     res.setHeader(
       "Content-Type",
+
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     );
 
     res.setHeader(
       "Content-Disposition",
+
       `attachment; filename=Distribution_${month}.xlsx`,
     );
 
     await workbook.xlsx.write(res);
 
     res.end();
-  } catch (error) {
-    console.log("Distribution Export Error:", error);
-
+  } catch (err) {
     res.status(500).json({
-      success: false,
-      message: "Export failed",
-      error: error.message,
+      message: err.message,
     });
   }
 };
 
 // =========================
-// DELETE
+// DELETE DISTRIBUTION
+// RESTORE STOCK
 // =========================
+
 const deleteDistribution = async (req, res) => {
+  const connection = await db.getConnection();
+
   try {
     const { id } = req.params;
 
-    await db.query(`DELETE FROM distribution WHERE distribution_id=?`, [id]);
+    await connection.beginTransaction();
 
-    res.json({ success: true });
+    // GET ITEMS
+
+    const [items] = await connection.query(
+      `
+SELECT
+
+product_id,
+
+quantity
+
+FROM distribution_items
+
+WHERE distribution_id=?
+
+AND is_active=1
+
+`,
+
+      [id],
+    );
+
+    // RESTORE STOCK
+
+    for (const item of items) {
+      await connection.query(
+        `
+UPDATE finished_goods_stock
+
+SET current_balance =
+current_balance + ?
+
+WHERE product_id=?
+
+`,
+
+        [item.quantity, item.product_id],
+      );
+    }
+
+    // DISABLE ITEMS
+
+    await connection.query(
+      `
+UPDATE distribution_items
+
+SET is_active=0
+
+WHERE distribution_id=?
+
+`,
+
+      [id],
+    );
+
+    // DISABLE INVOICE ITEMS
+
+    await connection.query(
+      `
+UPDATE invoice_items
+
+SET is_active=0
+
+WHERE invoice_id IN
+
+(
+SELECT invoice_id
+FROM invoice
+WHERE distribution_id=?
+)
+
+`,
+
+      [id],
+    );
+
+    // DISABLE INVOICE
+
+    await connection.query(
+      `
+UPDATE invoice
+
+SET is_active=0
+
+WHERE distribution_id=?
+
+`,
+
+      [id],
+    );
+
+    // DISABLE PAYMENT
+
+    await connection.query(
+      `
+UPDATE payments
+
+SET is_active=0
+
+WHERE distribution_id=?
+
+`,
+
+      [id],
+    );
+
+    // DISABLE DISTRIBUTION
+
+    await connection.query(
+      `
+UPDATE distribution
+
+SET is_active=0
+
+WHERE distribution_id=?
+
+`,
+
+      [id],
+    );
+
+    await connection.commit();
+
+    res.json({
+      success: true,
+
+      message: "Distribution deleted and stock restored",
+    });
   } catch (err) {
-    res.status(500).json({ message: err.message });
+    await connection.rollback();
+
+    console.log(err);
+
+    res.status(500).json({
+      success: false,
+
+      message: err.message,
+    });
+  } finally {
+    connection.release();
   }
 };
 
 module.exports = {
   getDistributions,
+
   createDistribution,
+
   deleteDistribution,
+
   exportMonthlyDistribution,
 };
