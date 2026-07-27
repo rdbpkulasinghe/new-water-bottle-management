@@ -7,6 +7,7 @@ import {
   getDistributions,
   deleteDistribution,
   exportDistributionReport,
+  updateDistribution,
 } from "../../api/distributionApi";
 
 import { getCustomers } from "../../api/customerApi";

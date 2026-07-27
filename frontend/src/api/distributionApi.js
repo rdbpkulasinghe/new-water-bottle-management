@@ -3,6 +3,12 @@ import api from "./axios";
 export const getDistributions = () => api.get("/distribution");
 export const createDistribution = (data) => api.post("/distribution", data);
 export const deleteDistribution = (id) => api.delete(`/distribution/${id}`);
+// UPDATE DISTRIBUTION
+export const updateDistribution = async (id, data) => {
+  const response = await api.put(`/distribution/${id}`, data);
+
+  return response.data;
+};
 
 export const exportDistributionReport = async (month) => {
   const response = await api.get(`/distribution/export?month=${month}`, {

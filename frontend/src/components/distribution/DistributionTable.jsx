@@ -53,7 +53,24 @@ export default function DistributionTable({
 
               <button
                 onClick={() => {
-                  setEditing(r);
+                  setEditing({
+                    distribution_id: r.distribution_id,
+
+                    customer_id: r.customer_id,
+
+                    distribution_date: r.distribution_date,
+
+                    book_invoice_no: r.book_invoice_no,
+
+                    remarks: r.remarks,
+
+                    items: r.items.map((item) => ({
+                      product_id: item.product_id,
+                      quantity: item.quantity,
+                      unit_price: item.unit_price,
+                    })),
+                  });
+
                   setIsOpen(true);
                 }}
                 className="bg-yellow-500 hover:bg-yellow-600 text-white px-3 py-2 rounded"
