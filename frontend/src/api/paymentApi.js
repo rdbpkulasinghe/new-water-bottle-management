@@ -11,3 +11,9 @@ export const createPayment = (data) => {
 export const updatePayment = (id, data) => {
   return api.put(`/payments/${id}`, data);
 };
+
+// SOFT DELETE PAYMENT
+
+export const deletePayment = (id) => {
+  return api.delete(`/payments/${id}`);
+};

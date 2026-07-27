@@ -1,3 +1,5 @@
+import { deletePayment } from "../../api/paymentApi";
+
 export default function PaymentTable({ payments, onEdit }) {
   const formatDate = (date) => {
     if (!date) return "-";
@@ -9,6 +11,15 @@ export default function PaymentTable({ payments, onEdit }) {
       timeZone: "UTC",
     });
   };
+
+  const handleDelete = async (id) => {
+    if (!window.confirm("Delete payment?")) return;
+
+    await deletePayment(id);
+
+    window.location.reload();
+  };
+
   return (
     <div className="bg-white rounded-xl shadow overflow-hidden">
       <table className="w-full">
@@ -76,13 +87,22 @@ export default function PaymentTable({ payments, onEdit }) {
               </td>
               <td className="p-3">{p.remarks || "-"}</td>
 
-              <td>
-                <button
-                  onClick={() => onEdit(p)}
-                  className="bg-blue-600 text-white px-3 py-1 rounded"
-                >
-                  Edit
-                </button>
+              <td className="p-3">
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => onEdit(p)}
+                    className="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded"
+                  >
+                    Edit
+                  </button>
+
+                  <button
+                    onClick={() => handleDelete(p.payment_id)}
+                    className="bg-red-600 hover:bg-red-700 text-white px-3 py-1 rounded"
+                  >
+                    Delete
+                  </button>
+                </div>
               </td>
             </tr>
           ))}
