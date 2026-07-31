@@ -13,6 +13,8 @@ import Pagination from "../Pagination";
 export default function RawMaterialIn() {
   const [materials, setMaterials] = useState([]);
 
+  const [materialOwner, setMaterialOwner] = useState("COMPANY");
+
   const [records, setRecords] = useState([]);
 
   const [errors, setErrors] = useState({});
@@ -48,6 +50,18 @@ export default function RawMaterialIn() {
       console.log(err);
     }
   };
+
+  const filteredMaterials = materials.filter((m) => {
+    if (materialOwner === "COMPANY") {
+      return m.customer_id === null;
+    }
+
+    if (materialOwner === "CUSTOMER") {
+      return m.customer_id !== null;
+    }
+
+    return true;
+  });
 
   const loadRecords = async () => {
     try {
@@ -173,6 +187,22 @@ export default function RawMaterialIn() {
         className="bg-white p-5 rounded-xl shadow mb-6"
       >
         <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+          <select
+            value={materialOwner}
+            onChange={(e) => {
+              setMaterialOwner(e.target.value);
+
+              setFormData((prev) => ({
+                ...prev,
+                material_id: "",
+              }));
+            }}
+            className="border p-3 rounded w-full"
+          >
+            <option value="COMPANY">Company Material</option>
+
+            <option value="CUSTOMER">Customer Material</option>
+          </select>
           {/* MATERIAL */}
 
           <div>
@@ -186,9 +216,12 @@ export default function RawMaterialIn() {
             >
               <option value="">Select Material</option>
 
-              {materials.map((m) => (
+              {filteredMaterials.map((m) => (
                 <option key={m.material_id} value={m.material_id}>
-                  {m.material_name} | {m.supplier_name}
+                  {m.material_name}
+                  {m.customer_name ? ` | ${m.customer_name}` : ""}
+                  {" | "}
+                  {m.supplier_name}
                 </option>
               ))}
             </select>

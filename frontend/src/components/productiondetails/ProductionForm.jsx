@@ -29,7 +29,11 @@ export default function ProductionForm({ setIsOpen, refresh }) {
 
   const [items, setItems] = useState([
     {
+      material_owner: "",
       material_name_id: "",
+      selected_material: "",
+      customer_id: "",
+      customer_name: "",
       quantity: "",
     },
   ]);
@@ -114,9 +118,12 @@ export default function ProductionForm({ setIsOpen, refresh }) {
   const addItem = () => {
     setItems([
       ...items,
-
       {
+        material_owner: "",
         material_name_id: "",
+        selected_material: "",
+        customer_id: "",
+        customer_name: "",
         quantity: "",
       },
     ]);
@@ -199,6 +206,8 @@ export default function ProductionForm({ setIsOpen, refresh }) {
 
         items: items.map((i) => ({
           material_name_id: Number(i.material_name_id),
+
+          customer_id: i.customer_id || null,
 
           quantity: Number(i.quantity),
         })),
@@ -335,30 +344,68 @@ export default function ProductionForm({ setIsOpen, refresh }) {
           <h3 className="font-bold">Materials</h3>
 
           {items.map((item, index) => (
-            <div key={index}>
+            <div key={index} className="mb-3">
               <div className="flex gap-2">
-                {/* MATERIAL */}
+                {/* OWNER SELECT */}
 
                 <select
-                  value={item.material_name_id}
+                  value={item.material_owner}
                   onChange={(e) =>
-                    handleItemChange(
-                      index,
-
-                      "material_name_id",
-
-                      e.target.value,
-                    )
+                    handleItemChange(index, "material_owner", e.target.value)
                   }
-                  className="border p-2 flex-1"
+                  className="border p-2 w-36 rounded"
+                >
+                  <option value="">Select Type</option>
+
+                  <option value="company">Company</option>
+
+                  <option value="customer">Customer</option>
+                </select>
+
+                {/* MATERIAL SELECT */}
+
+                <select
+                  value={item.selected_material}
+                  onChange={(e) => {
+                    const data = JSON.parse(e.target.value);
+
+                    const updated = [...items];
+
+                    updated[index].selected_material = e.target.value;
+
+                    updated[index].material_name_id = data.material_name_id;
+
+                    updated[index].customer_id = data.customer_id || null;
+
+                    updated[index].customer_name = data.customer_name || "";
+
+                    setItems(updated);
+                  }}
+                  className="border p-2 flex-1 rounded"
                 >
                   <option value="">Select Material</option>
 
-                  {materials.map((m) => (
-                    <option key={m.material_name_id} value={m.material_name_id}>
-                      {m.material_name} ({m.current_balance} {m.unit})
-                    </option>
-                  ))}
+                  {materials
+                    .filter((m) => m.owner_type === item.material_owner)
+                    .map((m) => (
+                      <option
+                        key={`${m.owner_type}-${m.material_name_id}-${m.customer_id}`}
+                        value={JSON.stringify({
+                          material_name_id: m.material_name_id,
+                          customer_id: m.customer_id,
+                          customer_name: m.customer_name,
+                        })}
+                      >
+                        {m.material_name}
+                        {m.owner_type === "customer" && (
+                          <>
+                            {" - "}
+                            {m.customer_name}
+                          </>
+                        )}{" "}
+                        ({m.current_balance} {m.unit})
+                      </option>
+                    ))}
                 </select>
 
                 {/* QUANTITY */}
@@ -368,21 +415,17 @@ export default function ProductionForm({ setIsOpen, refresh }) {
                   placeholder="Qty"
                   value={item.quantity}
                   onChange={(e) =>
-                    handleItemChange(
-                      index,
-
-                      "quantity",
-
-                      e.target.value,
-                    )
+                    handleItemChange(index, "quantity", e.target.value)
                   }
-                  className="border p-2 w-28"
+                  className="border p-2 w-28 rounded"
                 />
+
+                {/* REMOVE */}
 
                 <button
                   type="button"
                   onClick={() => removeItem(index)}
-                  className="bg-red-500 text-white px-3"
+                  className="bg-red-500 text-white px-3 rounded"
                 >
                   X
                 </button>

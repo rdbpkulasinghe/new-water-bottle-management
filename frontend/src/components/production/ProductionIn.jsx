@@ -171,7 +171,10 @@ export default function ProductionIn() {
             >
               <h3 className="font-semibold">Target</h3>
 
-              <p>Product ID: {selectedProduction.product_id || "-"}</p>
+              <p>
+                Product: {selectedProduction.product_name} (
+                {selectedProduction.size})
+              </p>
 
               <p>Quantity: {selectedProduction.target_quantity || 0}</p>
             </div>

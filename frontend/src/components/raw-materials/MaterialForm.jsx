@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+
 import {
   createMaterial,
   updateMaterial,
@@ -6,6 +7,8 @@ import {
   getSizesByType,
   getMaterialNames,
 } from "../../api/materialApi";
+
+import { getCustomers } from "../../api/customerApi";
 
 export default function MaterialForm({
   setIsOpen,
@@ -17,6 +20,7 @@ export default function MaterialForm({
   const [types, setTypes] = useState([]);
   const [sizes, setSizes] = useState([]);
   const [names, setNames] = useState([]);
+  const [customers, setCustomers] = useState([]);
 
   const [errors, setErrors] = useState({});
   const [error, setError] = useState("");
@@ -28,8 +32,11 @@ export default function MaterialForm({
     material_name_id: "",
     unit: "",
     unit_price: "",
+    owner: "COMPANY",
+    customer_id: "",
   });
 
+  // Load Material Types
   useEffect(() => {
     const loadTypes = async () => {
       try {
@@ -43,6 +50,24 @@ export default function MaterialForm({
     loadTypes();
   }, []);
 
+  // Load Customers
+  useEffect(() => {
+    const loadCustomers = async () => {
+      try {
+        const res = await getCustomers();
+
+        console.log("CUSTOMERS API:", res.data);
+
+        setCustomers(res.data);
+      } catch (err) {
+        console.log("CUSTOMER ERROR:", err);
+      }
+    };
+
+    loadCustomers();
+  }, []);
+
+  // Load Sizes
   useEffect(() => {
     if (formData.material_type_id) {
       const loadSizes = async () => {
@@ -61,6 +86,7 @@ export default function MaterialForm({
     }
   }, [formData.material_type_id]);
 
+  // Load Names
   useEffect(() => {
     if (formData.material_type_id && formData.material_size_id) {
       const loadNames = async () => {
@@ -82,6 +108,7 @@ export default function MaterialForm({
     }
   }, [formData.material_type_id, formData.material_size_id]);
 
+  // Edit Material
   useEffect(() => {
     if (editingMaterial) {
       setFormData({
@@ -96,6 +123,10 @@ export default function MaterialForm({
         unit: editingMaterial.unit || "",
 
         unit_price: editingMaterial.unit_price || "",
+
+        owner: editingMaterial.customer_id ? "CUSTOMER" : "COMPANY",
+
+        customer_id: editingMaterial.customer_id || "",
       });
     }
   }, [editingMaterial]);
@@ -143,6 +174,10 @@ export default function MaterialForm({
       newErrors.unit_price = "Price must be greater than 0";
     }
 
+    if (formData.owner === "CUSTOMER" && !formData.customer_id) {
+      newErrors.customer_id = "Customer is required";
+    }
+
     return newErrors;
   };
 
@@ -159,10 +194,16 @@ export default function MaterialForm({
     }
 
     try {
+      const payload = {
+        ...formData,
+
+        customer_id: formData.owner === "COMPANY" ? null : formData.customer_id,
+      };
+
       if (editingMaterial) {
-        await updateMaterial(editingMaterial.material_id, formData);
+        await updateMaterial(editingMaterial.material_id, payload);
       } else {
-        await createMaterial(formData);
+        await createMaterial(payload);
       }
 
       refresh();
@@ -177,7 +218,7 @@ export default function MaterialForm({
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-      <div className="bg-white w-full max-w-lg p-6 rounded-2xl">
+      <div className="bg-white w-full max-w-lg p-6 rounded-2xl max-h-[90vh] overflow-y-auto">
         <h2 className="text-xl font-bold mb-5">
           {editingMaterial ? "Edit Material" : "Add Material"}
         </h2>
@@ -210,6 +251,48 @@ export default function MaterialForm({
               <p className="text-red-500 text-sm">{errors.supplier_id}</p>
             )}
           </div>
+
+          {/* Owner Type */}
+          <div>
+            <label className="text-sm font-medium">Material Owner</label>
+
+            <select
+              name="owner"
+              value={formData.owner}
+              onChange={handleChange}
+              className="w-full border p-3 rounded-xl"
+            >
+              <option value="COMPANY">Company</option>
+
+              <option value="CUSTOMER">Customer</option>
+            </select>
+          </div>
+
+          {/* Customer */}
+          {formData.owner === "CUSTOMER" && (
+            <div>
+              <select
+                name="customer_id"
+                value={formData.customer_id}
+                onChange={handleChange}
+                className={`w-full border p-3 rounded-xl ${
+                  errors.customer_id ? "border-red-500" : ""
+                }`}
+              >
+                <option value="">Select Customer</option>
+
+                {customers.map((c) => (
+                  <option key={c.customer_id} value={c.customer_id}>
+                    {c.customer_name}
+                  </option>
+                ))}
+              </select>
+
+              {errors.customer_id && (
+                <p className="text-red-500 text-sm">{errors.customer_id}</p>
+              )}
+            </div>
+          )}
 
           {/* Type */}
           <div>
@@ -259,7 +342,7 @@ export default function MaterialForm({
             )}
           </div>
 
-          {/* Name */}
+          {/* Material Name */}
           <div>
             <select
               name="material_name_id"
@@ -284,7 +367,6 @@ export default function MaterialForm({
           </div>
 
           {/* Unit */}
-
           <select
             name="unit"
             value={formData.unit}
@@ -303,7 +385,6 @@ export default function MaterialForm({
           {errors.unit && <p className="text-red-500 text-sm">{errors.unit}</p>}
 
           {/* Price */}
-
           <input
             name="unit_price"
             type="number"
@@ -319,11 +400,14 @@ export default function MaterialForm({
             <p className="text-red-500 text-sm">{errors.unit_price}</p>
           )}
 
+          {/* Buttons */}
+
           <div className="flex justify-end gap-3">
             <button
               type="button"
               onClick={() => {
                 setIsOpen(false);
+
                 setEditingMaterial(null);
               }}
               className="px-4 py-2 bg-gray-300 rounded-xl"
