@@ -4,19 +4,30 @@ const getMaterials = async (req, res) => {
   try {
     const [rows] = await db.query(`
       SELECT 
-        rm.*,
-        s.supplier_name,
-        mt.material_type_name,
-        ms.size_name,
-        rm.material_name_id,
-        mn.material_name
-      FROM raw_material rm
-      LEFT JOIN supplier s ON rm.supplier_id = s.supplier_id
-      LEFT JOIN material_type mt ON rm.material_type_id = mt.material_type_id
-      LEFT JOIN material_size ms ON rm.material_size_id = ms.material_size_id
-      LEFT JOIN material_names mn ON rm.material_name_id = mn.material_name_id
-      WHERE rm.is_active = 1
-      ORDER BY rm.material_id DESC
+    rm.*,
+    s.supplier_name,
+    mt.material_type_name,
+    ms.size_name,
+    mn.material_name,
+    c.customer_name
+FROM raw_material rm
+LEFT JOIN supplier s 
+ON rm.supplier_id = s.supplier_id
+
+LEFT JOIN material_type mt 
+ON rm.material_type_id = mt.material_type_id
+
+LEFT JOIN material_size ms 
+ON rm.material_size_id = ms.material_size_id
+
+LEFT JOIN material_names mn 
+ON rm.material_name_id = mn.material_name_id
+
+LEFT JOIN customer c
+ON rm.customer_id = c.customer_id
+
+WHERE rm.is_active = 1
+ORDER BY rm.material_id DESC
     `);
 
     res.status(200).json(rows);
@@ -59,6 +70,7 @@ const getMaterialById = async (req, res) => {
 };
 
 // CREATE MATERIAL
+// CREATE MATERIAL
 const createMaterial = async (req, res) => {
   try {
     const {
@@ -68,6 +80,7 @@ const createMaterial = async (req, res) => {
       material_name_id,
       unit,
       unit_price,
+      customer_id,
     } = req.body;
 
     const [result] = await db.query(
@@ -79,9 +92,10 @@ const createMaterial = async (req, res) => {
         material_name_id,
         unit,
         unit_price,
+        customer_id,
         is_active
       )
-      VALUES (?, ?, ?, ?, ?, ?, 1)`,
+      VALUES (?, ?, ?, ?, ?, ?, ?, 1)`,
       [
         supplier_id,
         material_type_id,
@@ -89,6 +103,7 @@ const createMaterial = async (req, res) => {
         material_name_id,
         unit,
         unit_price,
+        customer_id || null,
       ],
     );
 
@@ -109,6 +124,7 @@ const createMaterial = async (req, res) => {
 };
 
 // UPDATE MATERIAL
+// UPDATE MATERIAL
 const updateMaterial = async (req, res) => {
   try {
     const {
@@ -118,6 +134,7 @@ const updateMaterial = async (req, res) => {
       material_name_id,
       unit,
       unit_price,
+      customer_id,
     } = req.body;
 
     const [result] = await db.query(
@@ -128,7 +145,8 @@ const updateMaterial = async (req, res) => {
        material_size_id=?,
        material_name_id=?,
        unit=?,
-       unit_price=?
+       unit_price=?,
+       customer_id=?
        WHERE material_id=?`,
       [
         supplier_id,
@@ -137,6 +155,7 @@ const updateMaterial = async (req, res) => {
         material_name_id,
         unit,
         unit_price,
+        customer_id || null,
         req.params.id,
       ],
     );

@@ -66,27 +66,60 @@ const createRawMaterialIn = async (req, res) => {
       ],
     );
 
-    // 2. STOCK CHECK
-    const [stock] = await connection.query(
-      `SELECT * FROM raw_material_stock WHERE material_id = ?`,
+    // GET CUSTOMER ID FROM RAW MATERIAL
+    const [materialRows] = await connection.query(
+      `
+  SELECT customer_id
+  FROM raw_material
+  WHERE material_id = ?
+  `,
       [material_id],
+    );
+
+    const customer_id = materialRows[0]?.customer_id || null;
+
+    // STOCK CHECK
+    const [stock] = await connection.query(
+      `
+  SELECT *
+  FROM raw_material_stock
+  WHERE material_id = ?
+  AND (
+      customer_id = ?
+      OR (customer_id IS NULL AND ? IS NULL)
+  )
+  `,
+      [material_id, customer_id, customer_id],
     );
 
     // 3. INSERT OR UPDATE STOCK
     if (stock.length === 0) {
       await connection.query(
-        `INSERT INTO raw_material_stock
-          (material_id, total_in_qty, total_issue_qty, current_balance)
-         VALUES (?, ?, 0, ?)`,
-        [material_id, quantity, quantity],
+        `
+INSERT INTO raw_material_stock
+(
+ material_id,
+ customer_id,
+ total_in_qty,
+ total_issue_qty,
+ current_balance
+)
+VALUES (?, ?, ?, 0, ?)
+`,
+        [material_id, customer_id, quantity, quantity],
       );
     } else {
       await connection.query(
         `UPDATE raw_material_stock
-         SET total_in_qty = total_in_qty + ?,
-             current_balance = current_balance + ?
-         WHERE material_id = ?`,
-        [quantity, quantity, material_id],
+SET 
+ total_in_qty = total_in_qty + ?,
+ current_balance = current_balance + ?
+WHERE material_id = ?
+AND (
+ customer_id = ?
+ OR (customer_id IS NULL AND ? IS NULL)
+)`,
+        [quantity, quantity, material_id, customer_id, customer_id],
       );
     }
 

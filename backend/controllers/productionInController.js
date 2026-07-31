@@ -55,7 +55,16 @@ const getProductionInById = async (req, res) => {
     const { id } = req.params;
 
     const [header] = await db.query(
-      `SELECT * FROM production_in WHERE prod_in_id = ?`,
+      `
+      SELECT
+        pi.*,
+        p.product_name,
+        p.size
+      FROM production_in pi
+      LEFT JOIN products p
+        ON pi.product_id = p.product_id
+      WHERE pi.prod_in_id = ?
+      `,
       [id],
     );
 
@@ -68,21 +77,21 @@ const getProductionInById = async (req, res) => {
 
     const [details] = await db.query(
       `
-  SELECT 
-    pd.*,
-    mn.material_name,
-    rm.unit,
-    rm.unit_price,
-    rm.material_type_id,
-    rm.material_size_id
-  FROM production_in_detail pd
-  LEFT JOIN raw_material rm 
-    ON pd.material_id = rm.material_id
-  LEFT JOIN material_names mn
-    ON rm.material_name_id = mn.material_name_id
-  WHERE pd.prod_in_id = ?
-`,
-      [req.params.id],
+      SELECT 
+        pd.*,
+        mn.material_name,
+        rm.unit,
+        rm.unit_price,
+        rm.material_type_id,
+        rm.material_size_id
+      FROM production_in_detail pd
+      LEFT JOIN raw_material rm
+        ON pd.material_id = rm.material_id
+      LEFT JOIN material_names mn
+        ON rm.material_name_id = mn.material_name_id
+      WHERE pd.prod_in_id = ?
+      `,
+      [id],
     );
 
     res.status(200).json({
@@ -124,7 +133,7 @@ const createProductionIn = async (req, res) => {
     const prod_in_id = result.insertId;
 
     for (let item of items) {
-      const { material_name_id, quantity } = item;
+      const { material_name_id, customer_id, quantity } = item;
 
       let remainingQty = quantity;
 
@@ -153,7 +162,16 @@ const createProductionIn = async (req, res) => {
 
     WHERE rm.material_name_id = ?
 
-    AND rms.current_balance > 0
+AND rms.current_balance > 0
+
+AND (
+      (? IS NULL AND rms.customer_id IS NULL)
+
+      OR
+
+      rms.customer_id = ?
+
+)
 
 
 
@@ -161,7 +179,7 @@ const createProductionIn = async (req, res) => {
 
 
     `,
-        [material_name_id],
+        [material_name_id, customer_id, customer_id],
       );
 
       const totalStock = stocks.reduce(
