@@ -63,10 +63,15 @@ export default function DistributionTable({
                     book_invoice_no: r.book_invoice_no,
 
                     remarks: r.remarks,
-
                     items: r.items.map((item) => ({
                       product_id: item.product_id,
+
+                      customer_id: item.customer_id || null,
+
+                      owner_type: item.owner_type,
+
                       quantity: item.quantity,
+
                       unit_price: item.unit_price,
                     })),
                   });

@@ -4,6 +4,7 @@ import {
   updateProductionOut,
   getProductionOut,
 } from "../../api/productionOutApi";
+import { getProductionMaterials } from "../../api/rawMaterialStockApi";
 
 export default function ProductionOutForm({
   setIsOpen,
@@ -17,6 +18,9 @@ export default function ProductionOutForm({
     prod_in_id: "",
     product_id: "",
     product_type: "",
+    label_material: "",
+    label_material_id: "",
+    customer_id: "",
     out_quantity: "",
     remarks: "",
   });
@@ -30,6 +34,14 @@ export default function ProductionOutForm({
       setFormData({
         prod_in_id: editingRecord.prod_in_id || "",
         product_type: editingRecord.product_type || "",
+        label_material: editingRecord.label_material_id
+          ? JSON.stringify({
+              material_name_id: editingRecord.label_material_id,
+              customer_id: editingRecord.customer_id,
+            })
+          : "",
+        label_material_id: editingRecord.label_material_id || "",
+        customer_id: editingRecord.customer_id || "",
         out_quantity: editingRecord.out_quantity || "",
         remarks: editingRecord.remarks || "",
       });
@@ -38,11 +50,24 @@ export default function ProductionOutForm({
         prod_in_id: "",
         product_id: "",
         product_type: "",
+        label_material: "",
+        label_material_id: "",
+        customer_id: "",
         out_quantity: "",
         remarks: "",
       });
     }
   }, [editingRecord]);
+
+  const [materials, setMaterials] = useState([]);
+  useEffect(() => {
+    loadMaterials();
+  }, []);
+
+  const loadMaterials = async () => {
+    const res = await getProductionMaterials();
+    setMaterials(res.data);
+  };
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -70,6 +95,9 @@ export default function ProductionOutForm({
     if (!formData.product_type) {
       newErrors.product_type = "Please select product type";
     }
+    if (Number(formData.product_type) === 1 && !formData.label_material) {
+      newErrors.label_material = "Please select label";
+    }
 
     if (!formData.out_quantity || Number(formData.out_quantity) <= 0) {
       newErrors.out_quantity = "Quantity must be greater than 0";
@@ -93,11 +121,20 @@ export default function ProductionOutForm({
       return;
     }
 
-    const payload = {
+    let payload = {
       ...formData,
-
       out_date: new Date().toISOString().split("T")[0],
     };
+
+    if (Number(formData.product_type) === 1) {
+      const label = JSON.parse(formData.label_material);
+
+      payload = {
+        ...payload,
+        label_material_id: label.material_name_id,
+        customer_id: label.customer_id || null,
+      };
+    }
 
     try {
       if (editingRecord) {
@@ -202,6 +239,40 @@ export default function ProductionOutForm({
 
           {errors.product_type && (
             <p className="text-red-500 text-sm">{errors.product_type}</p>
+          )}
+          {Number(formData.product_type) === 1 && (
+            <>
+              <select
+                name="label_material"
+                value={formData.label_material}
+                onChange={handleChange}
+                className={`w-full border p-2 rounded ${
+                  errors.label_material ? "border-red-500" : ""
+                }`}
+              >
+                <option value="">Select Label</option>
+
+                {materials
+                  .filter((m) => m.material_type_name === "Label Type")
+                  .map((label) => (
+                    <option
+                      key={`${label.material_name_id}-${label.customer_id}`}
+                      value={JSON.stringify({
+                        material_name_id: label.material_name_id,
+                        customer_id: label.customer_id,
+                      })}
+                    >
+                      {label.material_name}
+                      {label.customer_name ? ` - ${label.customer_name}` : ""} (
+                      {label.current_balance} {label.unit})
+                    </option>
+                  ))}
+              </select>
+
+              {errors.label_material && (
+                <p className="text-red-500 text-sm">{errors.label_material}</p>
+              )}
+            </>
           )}
 
           {/* QUANTITY */}

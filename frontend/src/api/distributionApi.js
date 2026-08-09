@@ -3,6 +3,9 @@ import api from "./axios";
 export const getDistributions = () => api.get("/distribution");
 export const createDistribution = (data) => api.post("/distribution", data);
 export const deleteDistribution = (id) => api.delete(`/distribution/${id}`);
+export const getFinishedGoodsStock = () => {
+  return api.get("/distribution/finished-goods-stock");
+};
 // UPDATE DISTRIBUTION
 export const updateDistribution = async (id, data) => {
   const response = await api.put(`/distribution/${id}`, data);

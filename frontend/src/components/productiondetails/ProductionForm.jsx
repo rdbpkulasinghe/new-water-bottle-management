@@ -386,7 +386,11 @@ export default function ProductionForm({ setIsOpen, refresh }) {
                   <option value="">Select Material</option>
 
                   {materials
-                    .filter((m) => m.owner_type === item.material_owner)
+                    .filter(
+                      (m) =>
+                        m.owner_type === item.material_owner &&
+                        m.material_type_name !== "Label Type",
+                    )
                     .map((m) => (
                       <option
                         key={`${m.owner_type}-${m.material_name_id}-${m.customer_id}`}
