@@ -164,8 +164,15 @@ const createProductionOut = async (req, res) => {
   try {
     await connection.beginTransaction();
 
-    const { prod_in_id, product_type, out_quantity, out_date, remarks } =
-      req.body;
+    const {
+      prod_in_id,
+      product_type,
+      out_quantity,
+      out_date,
+      remarks,
+      label_material_id,
+      customer_id,
+    } = req.body;
 
     // GET PRODUCTION DATA
 
@@ -222,75 +229,156 @@ const createProductionOut = async (req, res) => {
     await connection.query(
       `
     INSERT INTO production_out
+(
+  prod_in_id,
+  product_id,
+  product_type,
+  out_quantity,
+  out_date,
+  remarks,
+  label_material_id,
+  customer_id,
+  is_active
+)
 
-    (
-      prod_in_id,
-      product_id,
-      product_type,
-      out_quantity,
-      out_date,
-      remarks,
-      is_active
-
-    )
-
-    VALUES(?,?,?,?,?,?,1)
+VALUES(?,?,?,?,?,?,?,?,1)
 
     `,
 
-      [prod_in_id, product_id, product_type, out_quantity, out_date, remarks],
+      [
+        prod_in_id,
+        product_id,
+        product_type,
+        out_quantity,
+        out_date,
+        remarks,
+        label_material_id || null,
+        customer_id || null,
+      ],
     );
 
-    // ONLY LABEL UPDATE STOCK
+    // LABEL STOCK PROCESS
+
+    // LABEL STOCK PROCESS
 
     if (Number(product_type) === 1) {
+      // GET LABEL STOCK
+
       const [stock] = await connection.query(
         `
-      SELECT *
-      FROM finished_goods_stock
+    SELECT 
+      rms.stock_id,
+      rms.current_balance
 
-      WHERE product_id=?
+    FROM raw_material_stock rms
 
-      `,
+    INNER JOIN raw_material rm
+    ON rms.material_id = rm.material_id
 
-        [product_id],
+    WHERE rm.material_name_id = ?
+
+    AND (
+      (? IS NULL AND rms.customer_id IS NULL)
+      OR rms.customer_id = ?
+    )
+
+    AND rms.current_balance > 0
+
+    ORDER BY rms.stock_id ASC
+    `,
+        [label_material_id, customer_id || null, customer_id || null],
       );
 
-      if (stock.length === 0) {
+      let qty = Number(out_quantity);
+
+      // DEDUCT FIFO STOCK
+
+      for (const row of stock) {
+        if (qty <= 0) break;
+
+        const deduct = Math.min(qty, Number(row.current_balance));
+
         await connection.query(
           `
-        INSERT INTO finished_goods_stock
+      UPDATE raw_material_stock
 
-        (
+      SET 
+      current_balance = current_balance - ?,
+      total_issue_qty = total_issue_qty + ?
+
+      WHERE stock_id=?
+      `,
+          [deduct, deduct, row.stock_id],
+        );
+
+        qty -= deduct;
+      }
+
+      if (qty > 0) {
+        throw new Error("Not enough label raw material stock");
+      }
+
+      // SAVE FINISHED GOODS STOCK
+
+      const [fg] = await connection.query(
+        `
+    SELECT *
+
+    FROM finished_goods_stock
+
+    WHERE product_id=?
+
+    AND label_material_id=?
+
+    AND (
+       (? IS NULL AND customer_id IS NULL)
+       OR customer_id=?
+    )
+
+    `,
+        [
           product_id,
-          out_quantity,
-          current_balance
+          label_material_id,
+          customer_id || null,
+          customer_id || null,
+        ],
+      );
 
-        )
+      if (fg.length === 0) {
+        await connection.query(
+          `
+      INSERT INTO finished_goods_stock
+      (
+        product_id,
+        label_material_id,
+        customer_id,
+        out_quantity,
+        current_balance
+      )
 
-        VALUES(?,?,?)
-
-        `,
-
-          [product_id, out_quantity, out_quantity],
+      VALUES(?,?,?,?,?)
+      `,
+          [
+            product_id,
+            label_material_id,
+            customer_id || null,
+            out_quantity,
+            out_quantity,
+          ],
         );
       } else {
         await connection.query(
           `
-        UPDATE finished_goods_stock
+      UPDATE finished_goods_stock
 
-        SET
+      SET
+      out_quantity = out_quantity + ?,
+      current_balance = current_balance + ?
 
-        out_quantity = out_quantity + ?,
+      WHERE stock_id=?
 
-        current_balance =
-        current_balance + ?
-
-        WHERE product_id=?
-
-        `,
-
-          [out_quantity, out_quantity, product_id],
+      `,
+          [out_quantity, out_quantity, fg[0].stock_id],
         );
       }
     }

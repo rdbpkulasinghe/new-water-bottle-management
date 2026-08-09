@@ -37,24 +37,39 @@ const getDistributions = async (req, res) => {
     `);
 
     const [items] = await db.query(`
-      SELECT
+  SELECT
+    di.distribution_id,
+    di.product_id,
+    di.customer_id,
 
-      di.distribution_id,
-      di.product_id,
+    p.product_name,
+    p.size,
 
-      p.product_name,
-      p.size,
+    CASE
+      WHEN di.customer_id IS NULL
+        THEN 'COMPANY'
+      ELSE 'CUSTOMER'
+    END AS owner_type,
 
-      di.quantity,
-      di.unit_price
+    CASE
+      WHEN di.customer_id IS NULL
+        THEN 'Company'
+      ELSE c.customer_name
+    END AS owner_name,
 
-      FROM distribution_items di
+    di.quantity,
+    di.unit_price
 
-      INNER JOIN products p
-      ON di.product_id = p.product_id
+  FROM distribution_items di
 
-      WHERE di.is_active = 1
-    `);
+  INNER JOIN products p
+    ON di.product_id = p.product_id
+
+  LEFT JOIN customer c
+    ON di.customer_id = c.customer_id
+
+  WHERE di.is_active = 1
+`);
 
     const result = headers.map((h) => {
       const relatedItems = items.filter(
@@ -140,19 +155,20 @@ VALUES(?,?,?,?,1)
 
       const [stock] = await connection.query(
         `
-SELECT
+  SELECT
+    current_balance
+  FROM finished_goods_stock
 
-current_balance
+  WHERE product_id = ?
 
-FROM finished_goods_stock
+  AND (
+    (? IS NULL AND customer_id IS NULL)
+    OR customer_id = ?
+  )
 
-WHERE product_id = ?
-
-FOR UPDATE
-
-`,
-
-        [item.product_id],
+  FOR UPDATE
+  `,
+        [item.product_id, item.customer_id, item.customer_id],
       );
 
       if (stock.length === 0) {
@@ -173,37 +189,44 @@ Requested ${item.quantity}`,
 
       await connection.query(
         `
-INSERT INTO distribution_items
+  INSERT INTO distribution_items
+  (
+    distribution_id,
+    product_id,
+    customer_id,
+    quantity,
+    unit_price,
+    is_active
+  )
 
-(
-distribution_id,
-product_id,
-quantity,
-unit_price,
-is_active
-)
-
-VALUES(?,?,?,?,1)
-
-`,
-
-        [distribution_id, item.product_id, item.quantity, item.unit_price],
+  VALUES(?,?,?,?,?,1)
+  `,
+        [
+          distribution_id,
+          item.product_id,
+          item.customer_id,
+          item.quantity,
+          item.unit_price,
+        ],
       );
 
       // REDUCE STOCK
 
       await connection.query(
         `
-UPDATE finished_goods_stock
+  UPDATE finished_goods_stock
 
-SET current_balance =
-current_balance - ?
+  SET current_balance =
+    current_balance - ?
 
-WHERE product_id = ?
+  WHERE product_id = ?
 
-`,
-
-        [item.quantity, item.product_id],
+  AND (
+    (? IS NULL AND customer_id IS NULL)
+    OR customer_id = ?
+  )
+  `,
+        [item.quantity, item.product_id, item.customer_id, item.customer_id],
       );
     }
 
@@ -254,6 +277,53 @@ VALUES(?,?,?,1)
     });
   } finally {
     connection.release();
+  }
+};
+
+const getFinishedGoodsStock = async (req, res) => {
+  try {
+    const [rows] = await db.query(`
+      SELECT
+        fgs.stock_id,
+        fgs.product_id,
+        fgs.current_balance,
+        fgs.customer_id,
+
+        p.product_name,
+        p.size,
+
+        CASE
+          WHEN fgs.customer_id IS NULL
+            THEN 'COMPANY'
+          ELSE 'CUSTOMER'
+        END AS owner_type,
+
+        CASE
+          WHEN fgs.customer_id IS NULL
+            THEN 'Company'
+          ELSE c.customer_name
+        END AS owner_name
+
+      FROM finished_goods_stock fgs
+
+      INNER JOIN products p
+        ON fgs.product_id = p.product_id
+
+      LEFT JOIN customer c
+        ON fgs.customer_id = c.customer_id
+
+      WHERE fgs.current_balance > 0
+
+      ORDER BY p.product_name, p.size
+    `);
+
+    res.json(rows);
+  } catch (err) {
+    console.log(err);
+
+    res.status(500).json({
+      message: err.message,
+    });
   }
 };
 
@@ -459,20 +529,17 @@ const deleteDistribution = async (req, res) => {
 
     const [items] = await connection.query(
       `
-SELECT
+  SELECT
+    product_id,
+    customer_id,
+    quantity
 
-product_id,
+  FROM distribution_items
 
-quantity
+  WHERE distribution_id = ?
 
-FROM distribution_items
-
-WHERE distribution_id=?
-
-AND is_active=1
-
-`,
-
+  AND is_active = 1
+  `,
       [id],
     );
 
@@ -481,16 +548,19 @@ AND is_active=1
     for (const item of items) {
       await connection.query(
         `
-UPDATE finished_goods_stock
+    UPDATE finished_goods_stock
 
-SET current_balance =
-current_balance + ?
+    SET current_balance =
+      current_balance + ?
 
-WHERE product_id=?
+    WHERE product_id = ?
 
-`,
-
-        [item.quantity, item.product_id],
+    AND (
+      (? IS NULL AND customer_id IS NULL)
+      OR customer_id = ?
+    )
+    `,
+        [item.quantity, item.product_id, item.customer_id, item.customer_id],
       );
     }
 
@@ -603,6 +673,12 @@ WHERE distribution_id=?
 // APPLY NEW STOCK
 // =========================
 
+// =========================
+// UPDATE DISTRIBUTION
+// RESTORE OLD STOCK
+// APPLY NEW STOCK
+// =========================
+
 const updateDistribution = async (req, res) => {
   const connection = await db.getConnection();
 
@@ -614,175 +690,199 @@ const updateDistribution = async (req, res) => {
     const { customer_id, distribution_date, book_invoice_no, remarks, items } =
       req.body;
 
-    // =========================
-    // GET OLD ITEMS
-    // =========================
+    // =====================================================
+    // 1. GET OLD DISTRIBUTION ITEMS
+    // =====================================================
 
     const [oldItems] = await connection.query(
       `
       SELECT
-
-      product_id,
-      quantity
-
+        product_id,
+        customer_id,
+        quantity
       FROM distribution_items
-
-      WHERE distribution_id=?
-
-      AND is_active=1
-
+      WHERE distribution_id = ?
+        AND is_active = 1
       `,
       [id],
     );
 
-    // =========================
-    // RESTORE OLD STOCK
-    // =========================
+    // =====================================================
+    // 2. RESTORE OLD STOCK
+    // =====================================================
 
     for (const item of oldItems) {
-      await connection.query(
+      const [restoreResult] = await connection.query(
         `
         UPDATE finished_goods_stock
-
-        SET current_balance =
-        current_balance + ?
-
-        WHERE product_id=?
-
+        SET current_balance = current_balance + ?
+        WHERE product_id = ?
+          AND (
+            (? IS NULL AND customer_id IS NULL)
+            OR customer_id = ?
+          )
         `,
-        [item.quantity, item.product_id],
+        [
+          Number(item.quantity),
+          Number(item.product_id),
+          item.customer_id,
+          item.customer_id,
+        ],
       );
+
+      if (restoreResult.affectedRows === 0) {
+        throw new Error(
+          `Unable to restore stock for product ${item.product_id}`,
+        );
+      }
     }
 
-    // =========================
-    // REMOVE OLD ITEMS
-    // =========================
+    // =====================================================
+    // 3. DISABLE OLD DISTRIBUTION ITEMS
+    // =====================================================
 
     await connection.query(
       `
       UPDATE distribution_items
-
-      SET is_active=0
-
-      WHERE distribution_id=?
-
+      SET is_active = 0
+      WHERE distribution_id = ?
       `,
       [id],
     );
 
-    // =========================
-    // UPDATE HEADER
-    // =========================
+    // =====================================================
+    // 4. UPDATE DISTRIBUTION HEADER
+    // =====================================================
 
     await connection.query(
       `
       UPDATE distribution
-
       SET
-
-      customer_id=?,
-
-      distribution_date=?,
-
-      book_invoice_no=?,
-
-      remarks=?
-
-      WHERE distribution_id=?
-
+        customer_id = ?,
+        distribution_date = ?,
+        book_invoice_no = ?,
+        remarks = ?
+      WHERE distribution_id = ?
       `,
       [customer_id, distribution_date, book_invoice_no, remarks, id],
     );
 
-    // =========================
-    // INSERT NEW ITEMS
-    // REDUCE STOCK
-    // =========================
+    // =====================================================
+    // 5. INSERT NEW ITEMS + REDUCE STOCK
+    // =====================================================
 
     for (const item of items) {
-      // CHECK STOCK
+      const productId = Number(item.product_id);
+      const itemCustomerId =
+        item.customer_id === null ||
+        item.customer_id === "" ||
+        item.customer_id === undefined
+          ? null
+          : Number(item.customer_id);
+
+      const quantity = Number(item.quantity);
+      const unitPrice = Number(item.unit_price);
+
+      // ---------------------------------------------------
+      // CHECK CORRECT STOCK
+      // ---------------------------------------------------
 
       const [stock] = await connection.query(
         `
-        SELECT current_balance
-
+        SELECT
+          stock_id,
+          current_balance,
+          customer_id
         FROM finished_goods_stock
-
-        WHERE product_id=?
-
+        WHERE product_id = ?
+          AND (
+            (? IS NULL AND customer_id IS NULL)
+            OR customer_id = ?
+          )
         FOR UPDATE
-
         `,
-        [item.product_id],
+        [productId, itemCustomerId, itemCustomerId],
       );
 
       if (stock.length === 0) {
-        throw new Error(`Stock not found ${item.product_id}`);
+        throw new Error(`Stock not found for product ${productId}`);
       }
 
-      const available = Number(stock[0].current_balance);
+      const availableQty = Number(stock[0].current_balance);
 
-      if (available < Number(item.quantity)) {
+      // ---------------------------------------------------
+      // CHECK AVAILABLE STOCK
+      // ---------------------------------------------------
+
+      if (availableQty < quantity) {
         throw new Error(
-          `
-          Insufficient stock.
-          Available ${available}
-          Requested ${item.quantity}
-          `,
+          `Insufficient stock for product ${productId}. Available: ${availableQty}, Requested: ${quantity}`,
         );
       }
 
-      // INSERT NEW ITEM
+      // ---------------------------------------------------
+      // INSERT NEW DISTRIBUTION ITEM
+      // ---------------------------------------------------
 
       await connection.query(
         `
         INSERT INTO distribution_items
-
         (
           distribution_id,
           product_id,
+          customer_id,
           quantity,
           unit_price,
           is_active
         )
-
-        VALUES(?,?,?,?,1)
-
+        VALUES (?, ?, ?, ?, ?, 1)
         `,
-        [id, item.product_id, item.quantity, item.unit_price],
+        [id, productId, itemCustomerId, quantity, unitPrice],
       );
 
-      // REDUCE NEW STOCK
+      // ---------------------------------------------------
+      // REDUCE CORRECT STOCK
+      // ---------------------------------------------------
 
-      await connection.query(
+      const [updateStockResult] = await connection.query(
         `
         UPDATE finished_goods_stock
-
-        SET current_balance =
-        current_balance - ?
-
-        WHERE product_id=?
-
+        SET current_balance = current_balance - ?
+        WHERE product_id = ?
+          AND (
+            (? IS NULL AND customer_id IS NULL)
+            OR customer_id = ?
+          )
         `,
-        [item.quantity, item.product_id],
+        [quantity, productId, itemCustomerId, itemCustomerId],
       );
+
+      if (updateStockResult.affectedRows === 0) {
+        throw new Error(`Failed to reduce stock for product ${productId}`);
+      }
     }
+
+    // =====================================================
+    // 6. COMMIT
+    // =====================================================
 
     await connection.commit();
 
     res.json({
       success: true,
-
       message: "Distribution updated successfully",
     });
   } catch (err) {
+    // =====================================================
+    // ROLLBACK
+    // =====================================================
+
     await connection.rollback();
 
-    console.log(err);
+    console.log("Update Distribution Error:", err);
 
     res.status(500).json({
       success: false,
-
       message: err.message,
     });
   } finally {
@@ -799,4 +899,6 @@ module.exports = {
 
   exportMonthlyDistribution,
   updateDistribution,
+
+  getFinishedGoodsStock,
 };
