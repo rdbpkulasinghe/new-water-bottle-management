@@ -71,14 +71,20 @@ export default function ProductionOutTable({
                       Edit
                     </button>
 
-                    {/*
-    <button
-      onClick={() => handleDelete(r.prod_out_id)}
-      className="bg-red-500 text-white px-3 py-1 rounded"
-    >
-      Delete
-    </button>
-    */}
+                    <button
+                      onClick={() => {
+                        const confirmed = window.confirm(
+                          "Are you sure you want to delete this Production Out record?",
+                        );
+
+                        if (confirmed) {
+                          handleDelete(r.prod_out_id);
+                        }
+                      }}
+                      className="bg-red-500 text-white px-3 py-1 rounded hover:bg-red-600"
+                    >
+                      Delete
+                    </button>
                   </div>
                 </td>
               </tr>
