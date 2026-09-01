@@ -10,6 +10,8 @@ import {
 
 import { getCustomers } from "../../api/customerApi";
 
+import Select from "react-select";
+
 export default function MaterialForm({
   setIsOpen,
   editingMaterial,
@@ -271,22 +273,32 @@ export default function MaterialForm({
           {/* Customer */}
           {formData.owner === "CUSTOMER" && (
             <div>
-              <select
-                name="customer_id"
-                value={formData.customer_id}
-                onChange={handleChange}
-                className={`w-full border p-3 rounded-xl ${
-                  errors.customer_id ? "border-red-500" : ""
-                }`}
-              >
-                <option value="">Select Customer</option>
-
-                {customers.map((c) => (
-                  <option key={c.customer_id} value={c.customer_id}>
-                    {c.customer_name}
-                  </option>
-                ))}
-              </select>
+              <Select
+                options={customers.map((c) => ({
+                  value: c.customer_id,
+                  label: c.customer_name,
+                }))}
+                value={
+                  customers
+                    .map((c) => ({
+                      value: c.customer_id,
+                      label: c.customer_name,
+                    }))
+                    .find(
+                      (option) =>
+                        String(option.value) === String(formData.customer_id),
+                    ) || null
+                }
+                onChange={(selected) => {
+                  setFormData((prev) => ({
+                    ...prev,
+                    customer_id: selected ? selected.value : "",
+                  }));
+                }}
+                placeholder="Search customer..."
+                isSearchable
+                isClearable
+              />
 
               {errors.customer_id && (
                 <p className="text-red-500 text-sm">{errors.customer_id}</p>

@@ -17,3 +17,13 @@ export const updatePayment = (id, data) => {
 export const deletePayment = (id) => {
   return api.delete(`/payments/${id}`);
 };
+
+// Export Monthly Payments Report
+
+export const exportMonthlyPayments = async (month) => {
+  const response = await api.get(`/payments/export/monthly?month=${month}`, {
+    responseType: "blob",
+  });
+
+  return response;
+};

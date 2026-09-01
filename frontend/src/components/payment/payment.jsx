@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { getPayments } from "../../api/paymentApi";
+import { getPayments, exportMonthlyPayments } from "../../api/paymentApi";
 
 import PaymentTable from "./PaymentTable";
 
@@ -20,8 +20,44 @@ export default function Payment() {
   const [statusFilter, setStatusFilter] = useState("ALL");
 
   const [currentPage, setCurrentPage] = useState(1);
+  const [selectedMonth, setSelectedMonth] = useState(
+    new Date().toISOString().slice(0, 7),
+  );
 
   const rowsPerPage = 10;
+
+  const handleExport = async () => {
+    try {
+      if (!selectedMonth) {
+        alert("Please select a month");
+        return;
+      }
+
+      const response = await exportMonthlyPayments(selectedMonth);
+
+      const blob = new Blob([response.data], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      });
+
+      const url = window.URL.createObjectURL(blob);
+
+      const link = document.createElement("a");
+
+      link.href = url;
+      link.download = `Payments_${selectedMonth}.xlsx`;
+
+      document.body.appendChild(link);
+
+      link.click();
+
+      document.body.removeChild(link);
+
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error("Payment export error:", err);
+      alert("Failed to export payment report");
+    }
+  };
 
   const load = async () => {
     try {
@@ -87,6 +123,22 @@ export default function Payment() {
         <h1 className="text-3xl font-bold text-gray-800">Payments</h1>
 
         <p className="text-gray-500 mt-1">Manage customer payments</p>
+
+        <div className="flex gap-3 mt-4">
+          <input
+            type="month"
+            value={selectedMonth}
+            onChange={(e) => setSelectedMonth(e.target.value)}
+            className="border px-3 py-2 rounded-lg"
+          />
+
+          <button
+            onClick={handleExport}
+            className="bg-green-600 text-white px-4 py-2 rounded"
+          >
+            Export Excel
+          </button>
+        </div>
       </div>
 
       {/* SUMMARY CARDS */}
@@ -217,15 +269,11 @@ export default function Payment() {
 
       {/* PAGINATION */}
 
-      {totalPages > 1 && (
-        <div className="mt-6 flex justify-end">
-          <Pagination
-            currentPage={currentPage}
-            totalPages={totalPages}
-            onPageChange={setCurrentPage}
-          />
-        </div>
-      )}
+      <Pagination
+        currentPage={currentPage}
+        totalPages={totalPages}
+        onPageChange={setCurrentPage}
+      />
 
       {/* MODAL */}
 

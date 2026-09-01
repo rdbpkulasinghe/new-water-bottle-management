@@ -1,9 +1,17 @@
 import { useEffect, useState } from "react";
 import { getFinishedGoodsStock } from "../../api/productionStockApi";
+import Pagination from "../Pagination";
 
 export default function FinishedGoodsStock() {
   const [stocks, setStocks] = useState([]);
   const [filter, setFilter] = useState("ALL");
+
+  // ==============================
+  // PAGINATION
+  // ==============================
+  const [currentPage, setCurrentPage] = useState(1);
+
+  const rowsPerPage = 10;
 
   useEffect(() => {
     loadStock();
@@ -32,6 +40,23 @@ export default function FinishedGoodsStock() {
 
     return true;
   });
+
+  // ==============================
+  // RESET PAGE WHEN FILTER CHANGES
+  // ==============================
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [filter]);
+
+  // ==============================
+  // PAGINATION
+  // ==============================
+  const totalPages = Math.ceil(filteredStocks.length / rowsPerPage);
+
+  const currentStocks = filteredStocks.slice(
+    (currentPage - 1) * rowsPerPage,
+    currentPage * rowsPerPage,
+  );
 
   return (
     <div className="p-6">
@@ -96,19 +121,12 @@ export default function FinishedGoodsStock() {
           <thead className="bg-gray-100 text-gray-600 uppercase text-xs">
             <tr>
               <th className="p-3 text-left">Stock ID</th>
-
               <th className="p-3 text-left">Product</th>
-
               <th className="p-3 text-left">Size</th>
-
               <th className="p-3 text-left">Owner</th>
-
               <th className="p-3 text-left">Customer ID</th>
-
               <th className="p-3 text-left">Issued Qty</th>
-
               <th className="p-3 text-left">Current Balance</th>
-
               <th className="p-3 text-left">Status</th>
             </tr>
           </thead>
@@ -121,7 +139,7 @@ export default function FinishedGoodsStock() {
                 </td>
               </tr>
             ) : (
-              filteredStocks.map((s) => {
+              currentStocks.map((s) => {
                 const lowStock = Number(s.current_balance) < 20;
 
                 const isCustomer = s.customer_id != null;
@@ -192,6 +210,15 @@ export default function FinishedGoodsStock() {
           </tbody>
         </table>
       </div>
+
+      {/* PAGINATION */}
+      {totalPages > 0 && (
+        <Pagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          onPageChange={setCurrentPage}
+        />
+      )}
     </div>
   );
 }
