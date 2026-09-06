@@ -42,6 +42,7 @@ const authRoutes = require("./routes/authRoutes");
 const materialNamesRoutes = require("./routes/materialNamesRoutes");
 const roleRoutes = require("./routes/roleRoutes");
 const paymentRoutes = require("./routes/paymentRoutes");
+const fillingRoutes = require("./routes/fillingRoutes");
 
 // Base route
 app.get("/", (req, res) => {
@@ -72,6 +73,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/roles", roleRoutes);
 app.use("/api/dashboard", require("./routes/dashboardRoutes"));
 app.use("/api/payments", paymentRoutes);
+app.use("/api/filling", fillingRoutes);
 // ERROR HANDLING
 
 app.use((req, res) => {

@@ -14,6 +14,9 @@ const getProductionOut = async (req, res) => {
         po.prod_out_id,
         po.prod_in_id,
         po.product_id,
+
+        p.size,
+
         po.product_type,
         po.out_quantity,
         po.out_date,
@@ -132,6 +135,9 @@ const getProductionOut = async (req, res) => {
       LEFT JOIN production_in pi
 
       ON po.prod_in_id = pi.prod_in_id
+
+      LEFT JOIN products p
+  ON po.product_id = p.product_id
 
 
 

@@ -6,6 +6,7 @@ const getProductionIn = async (req, res) => {
       SELECT 
         pi.*,
         s.shift_name,
+        p.size,
         s.start_time,
         s.end_time,
         u.username AS operator_name,
@@ -30,6 +31,8 @@ const getProductionIn = async (req, res) => {
       FROM production_in pi
       LEFT JOIN shift s ON pi.shift_id = s.shift_id
       LEFT JOIN users u ON pi.operator_id = u.user_id
+      LEFT JOIN products p
+  ON pi.product_id = p.product_id
 
       WHERE pi.is_active = 1
 
@@ -114,6 +117,8 @@ const createProductionIn = async (req, res) => {
     await connection.beginTransaction();
 
     const {
+      production_type,
+      filling_id,
       in_date,
       shift_id,
       operator_id,
@@ -123,119 +128,243 @@ const createProductionIn = async (req, res) => {
       target_quantity,
     } = req.body;
 
-    const [result] = await connection.query(
-      `INSERT INTO production_in
-      (in_date, shift_id, operator_id, remarks, product_id, target_quantity)
-      VALUES (?, ?, ?, ?, ?, ?)`,
-      [in_date, shift_id, operator_id, remarks, product_id, target_quantity],
-    );
+    // =========================
+    // BASIC VALIDATION
+    // =========================
 
-    const prod_in_id = result.insertId;
+    if (!production_type) {
+      await connection.rollback();
 
-    for (let item of items) {
-      const { material_name_id, customer_id, quantity } = item;
+      return res.status(400).json({
+        success: false,
+        message: "Production type is required",
+      });
+    }
 
-      let remainingQty = quantity;
+    if (!["NORMAL", "FILLING"].includes(production_type)) {
+      await connection.rollback();
 
-      // FIFO STOCK FIND
+      return res.status(400).json({
+        success: false,
+        message: "Invalid production type",
+      });
+    }
 
-      const [stocks] = await connection.query(
+    if (production_type === "FILLING" && !filling_id) {
+      await connection.rollback();
+
+      return res.status(400).json({
+        success: false,
+        message: "Filling ID is required for filling production",
+      });
+    }
+
+    if (production_type === "NORMAL" && !product_id) {
+      await connection.rollback();
+
+      return res.status(400).json({
+        success: false,
+        message: "Product is required for normal production",
+      });
+    }
+
+    if (!Array.isArray(items) || items.length === 0) {
+      await connection.rollback();
+
+      return res.status(400).json({
+        success: false,
+        message: "At least one material is required",
+      });
+    }
+
+    // =========================
+    // FILLING VALIDATION
+    // =========================
+
+    if (production_type === "FILLING") {
+      const [fillingRows] = await connection.query(
         `
-
-    SELECT
-
-      rms.stock_id,
-
-      rms.material_id,
-
-      rms.current_balance
-
-
-    FROM raw_material_stock rms
-
-
-    JOIN raw_material rm
-
-      ON rms.material_id = rm.material_id
-
-
-
-    WHERE rm.material_name_id = ?
-
-AND rms.current_balance > 0
-
-AND (
-      (? IS NULL AND rms.customer_id IS NULL)
-
-      OR
-
-      rms.customer_id = ?
-
-)
-
-
-
-    ORDER BY rms.stock_id ASC
-
-
-    `,
-        [material_name_id, customer_id, customer_id],
+        SELECT
+          filling_id,
+          customer_id,
+          product_id,
+          quantity,
+          status
+        FROM filling
+        WHERE filling_id = ?
+        LIMIT 1
+        `,
+        [filling_id],
       );
 
-      const totalStock = stocks.reduce(
-        (sum, stock) => sum + stock.current_balance,
-        0,
-      );
-
-      if (totalStock < quantity) {
+      if (fillingRows.length === 0) {
         await connection.rollback();
 
         return res.status(400).json({
           success: false,
-
-          message: "Not enough stock",
+          message: "Filling record not found",
         });
       }
 
+      const filling = fillingRows[0];
+
+      // Only PENDING filling can be converted
+      // into Production IN
+
+      if (filling.status !== "PENDING") {
+        await connection.rollback();
+
+        return res.status(400).json({
+          success: false,
+          message: "This filling record is already processed",
+        });
+      }
+    }
+
+    // =========================
+    // CREATE PRODUCTION IN
+    // =========================
+
+    const [result] = await connection.query(
+      `
+      INSERT INTO production_in
+      (
+        production_type,
+        filling_id,
+        in_date,
+        shift_id,
+        operator_id,
+        remarks,
+        product_id,
+        target_quantity
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `,
+      [
+        production_type,
+        production_type === "FILLING" ? filling_id : null,
+        in_date,
+        shift_id,
+        operator_id,
+        remarks,
+        product_id,
+        target_quantity,
+      ],
+    );
+
+    const prod_in_id = result.insertId;
+
+    // =========================
+    // MATERIAL STOCK ISSUE
+    // =========================
+
+    for (let item of items) {
+      const { material_name_id, customer_id, quantity } = item;
+
+      let remainingQty = Number(quantity);
+
+      if (!material_name_id || !quantity || Number(quantity) <= 0) {
+        await connection.rollback();
+
+        return res.status(400).json({
+          success: false,
+          message: "Invalid material quantity",
+        });
+      }
+
+      // =========================
+      // FIFO STOCK FIND
+      // =========================
+
+      const [stocks] = await connection.query(
+        `
+        SELECT
+          rms.stock_id,
+          rms.material_id,
+          rms.current_balance
+
+        FROM raw_material_stock rms
+
+        JOIN raw_material rm
+          ON rms.material_id = rm.material_id
+
+        WHERE rm.material_name_id = ?
+
+          AND rms.current_balance > 0
+
+          AND (
+            (? IS NULL AND rms.customer_id IS NULL)
+
+            OR
+
+            rms.customer_id = ?
+          )
+
+        ORDER BY rms.stock_id ASC
+        `,
+        [material_name_id, customer_id, customer_id],
+      );
+
+      // =========================
+      // TOTAL STOCK
+      // =========================
+
+      const totalStock = stocks.reduce(
+        (sum, stock) => sum + Number(stock.current_balance),
+        0,
+      );
+
+      if (totalStock < Number(quantity)) {
+        await connection.rollback();
+
+        return res.status(400).json({
+          success: false,
+          message: `Not enough stock for material ${material_name_id}`,
+        });
+      }
+
+      // =========================
       // FIFO ISSUE
+      // =========================
 
       for (const stock of stocks) {
         if (remainingQty <= 0) break;
 
-        let issueQty =
-          stock.current_balance >= remainingQty
+        const issueQty =
+          Number(stock.current_balance) >= remainingQty
             ? remainingQty
-            : stock.current_balance;
+            : Number(stock.current_balance);
+
+        // Production IN DETAIL
 
         await connection.query(
           `
-    INSERT INTO production_in_detail
-    (
-      prod_in_id,
-      material_id,
-      quantity
-    )
-
-    VALUES (?, ?, ?)
-
-    `,
-
+          INSERT INTO production_in_detail
+          (
+            prod_in_id,
+            material_id,
+            quantity
+          )
+          VALUES (?, ?, ?)
+          `,
           [prod_in_id, stock.material_id, issueQty],
         );
 
+        // Update Raw Material Stock
+
         await connection.query(
           `
-    UPDATE raw_material_stock
+          UPDATE raw_material_stock
 
-    SET
-    total_issue_qty = total_issue_qty + ?,
+          SET
+            total_issue_qty =
+              total_issue_qty + ?,
 
-    current_balance = current_balance - ?
+            current_balance =
+              current_balance - ?
 
-    WHERE stock_id = ?
-
-    `,
-
+          WHERE stock_id = ?
+          `,
           [issueQty, issueQty, stock.stock_id],
         );
 
@@ -243,15 +372,43 @@ AND (
       }
     }
 
+    // =========================
+    // UPDATE FILLING STATUS
+    // =========================
+
+    if (production_type === "FILLING") {
+      await connection.query(
+        `
+        UPDATE filling
+        SET status = 'COMPLETED'
+        WHERE filling_id = ?
+        `,
+        [filling_id],
+      );
+    }
+
+    // =========================
+    // COMMIT
+    // =========================
+
     await connection.commit();
 
     res.status(201).json({
       success: true,
-      message: "Production created successfully",
+      message:
+        production_type === "FILLING"
+          ? "Filling production created successfully"
+          : "Production created successfully",
+
       prod_in_id,
+
+      production_type,
+
+      filling_id: production_type === "FILLING" ? filling_id : null,
     });
   } catch (error) {
     await connection.rollback();
+
     console.log(error);
 
     res.status(500).json({
