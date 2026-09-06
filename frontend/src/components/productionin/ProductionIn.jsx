@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
-import ProductionForm from "../productiondetails/ProductionForm";
-import ProductionTable from "../productiondetails/ProductionTable";
+import ProductionForm from "../productionin/ProductionForm";
+import ProductionTable from "../productionin/ProductionTable";
 
 import {
   getProductionIn,
@@ -174,6 +174,14 @@ export default function ProductionIn() {
               <p>
                 Product: {selectedProduction.product_name} (
                 {selectedProduction.size})
+              </p>
+              <p>Production Type: {selectedProduction.production_type}</p>
+
+              <p>
+                Filling ID:{" "}
+                {selectedProduction.production_type === "FILLING"
+                  ? selectedProduction.filling_id
+                  : "-"}
               </p>
 
               <p>Quantity: {selectedProduction.target_quantity || 0}</p>

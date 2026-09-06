@@ -43,6 +43,11 @@ export default function Sidebar({ open, setOpen }) {
       icon: <Warehouse size={20} />,
     },
     {
+      name: "Filling",
+      path: "/filling",
+      icon: <Warehouse size={20} />,
+    },
+    {
       name: "Production IN",
       path: "/production_In",
       icon: <Factory size={20} />,

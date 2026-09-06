@@ -23,3 +23,13 @@ export const getTodayDistribution = () => {
 export const getTodayProductionOut = () => {
   return api.get("/dashboard/today-production-out");
 };
+
+//today p out
+export const getProductionOverview = () => {
+  return api.get("/dashboard/productionOverview");
+};
+//recent-distributions
+
+export const getRecentDistributions = () => {
+  return api.get("/dashboard/recent-distributions");
+};

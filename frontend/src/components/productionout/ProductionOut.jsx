@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
-import ProductionOutForm from "../productiondetails/ProductionOutForm";
-import ProductionOutTable from "../productiondetails/ProductionOutTable";
+import ProductionOutForm from "./ProductionOutForm";
+import ProductionOutTable from "./ProductionOutTable";
 
 import {
   getProductionOut,

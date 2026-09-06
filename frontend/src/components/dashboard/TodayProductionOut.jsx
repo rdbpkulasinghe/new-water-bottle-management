@@ -8,50 +8,104 @@ export default function TodayProductionOut({ records = [] }) {
   };
 
   return (
-    <div className="bg-white rounded-xl shadow p-5">
-      <h2 className="text-xl font-bold mb-4">Today's Production Out</h2>
+    <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden w-full min-w-0">
+      {/* HEADER */}
 
-      <table className="w-full">
-        <thead>
-          <tr className="border-b bg-gray-100">
-            <th className="p-3">Date</th>
+      <div className="px-4 sm:px-5 lg:px-6 py-4 sm:py-5 border-b border-gray-100">
+        <h2 className="text-base sm:text-lg lg:text-xl font-semibold text-gray-800">
+          Today's Production Out
+        </h2>
 
-            <th className="p-3">IN ID</th>
+        <p className="text-xs sm:text-sm text-gray-500 mt-1">
+          Production output recorded today
+        </p>
+      </div>
 
-            <th className="p-3">Product</th>
-            <th className="p-3">Remarks</th>
+      {/* TABLE */}
 
-            <th className="p-3">Qty</th>
+      <div className="w-full overflow-x-auto">
+        <table className="w-full min-w-[750px]">
+          <thead>
+            <tr className="bg-gray-50 border-b border-gray-200">
+              <th className="px-4 sm:px-5 py-3 text-left text-[10px] sm:text-xs font-semibold text-gray-500 uppercase whitespace-nowrap">
+                Date
+              </th>
 
-            <th className="p-3">Remaining</th>
-          </tr>
-        </thead>
+              <th className="px-4 sm:px-5 py-3 text-left text-[10px] sm:text-xs font-semibold text-gray-500 uppercase whitespace-nowrap">
+                IN ID
+              </th>
 
-        <tbody>
-          {records.length === 0 ? (
-            <tr>
-              <td colSpan="6" className="text-center p-5 text-gray-500">
-                No Production Out Today
-              </td>
+              <th className="px-4 sm:px-5 py-3 text-left text-[10px] sm:text-xs font-semibold text-gray-500 uppercase whitespace-nowrap">
+                Product
+              </th>
+
+              <th className="px-4 sm:px-5 py-3 text-left text-[10px] sm:text-xs font-semibold text-gray-500 uppercase whitespace-nowrap">
+                Remarks
+              </th>
+
+              <th className="px-4 sm:px-5 py-3 text-right text-[10px] sm:text-xs font-semibold text-gray-500 uppercase whitespace-nowrap">
+                Qty
+              </th>
+
+              <th className="px-4 sm:px-5 py-3 text-right text-[10px] sm:text-xs font-semibold text-gray-500 uppercase whitespace-nowrap">
+                Remaining
+              </th>
             </tr>
-          ) : (
-            records.map((r) => (
-              <tr key={r.prod_out_id} className="border-b text-center">
-                <td className="p-3">{r.out_date?.split("T")[0]}</td>
+          </thead>
 
-                <td className="p-3">#{r.prod_in_id}</td>
-
-                <td className="p-3">{getProductType(r.product_type)}</td>
-                <td className="p-3">{r.remarks || "-"}</td>
-
-                <td className="p-3">{r.out_quantity}</td>
-
-                <td className="p-3">{r.remaining_quantity}</td>
+          <tbody>
+            {records.length === 0 ? (
+              <tr>
+                <td
+                  colSpan="6"
+                  className="text-center px-4 sm:px-5 py-10 text-xs sm:text-sm text-gray-500"
+                >
+                  No Production Out Today
+                </td>
               </tr>
-            ))
-          )}
-        </tbody>
-      </table>
+            ) : (
+              records.map((r) => (
+                <tr
+                  key={r.prod_out_id}
+                  className="border-b border-gray-100 hover:bg-gray-50 transition"
+                >
+                  <td className="px-4 sm:px-5 py-3 sm:py-4 text-xs sm:text-sm text-gray-600 whitespace-nowrap">
+                    {r.out_date?.split("T")[0] || "-"}
+                  </td>
+
+                  <td className="px-4 sm:px-5 py-3 sm:py-4 text-xs sm:text-sm font-medium text-gray-700 whitespace-nowrap">
+                    #{r.prod_in_id}
+                  </td>
+
+                  <td className="px-4 sm:px-5 py-3 sm:py-4 whitespace-nowrap">
+                    <span
+                      className={`inline-flex px-2 sm:px-2.5 py-1 rounded-full text-[10px] sm:text-xs font-medium ${
+                        getProductType(r.product_type) === "Label"
+                          ? "bg-purple-50 text-purple-700"
+                          : "bg-blue-50 text-blue-700"
+                      }`}
+                    >
+                      {getProductType(r.product_type)}
+                    </span>
+                  </td>
+
+                  <td className="px-4 sm:px-5 py-3 sm:py-4 text-xs sm:text-sm text-gray-600 max-w-[220px] truncate">
+                    {r.remarks || "-"}
+                  </td>
+
+                  <td className="px-4 sm:px-5 py-3 sm:py-4 text-right text-xs sm:text-sm font-semibold text-gray-800 whitespace-nowrap">
+                    {Number(r.out_quantity || 0).toLocaleString()}
+                  </td>
+
+                  <td className="px-4 sm:px-5 py-3 sm:py-4 text-right text-xs sm:text-sm font-semibold text-gray-700 whitespace-nowrap">
+                    {Number(r.remaining_quantity || 0).toLocaleString()}
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

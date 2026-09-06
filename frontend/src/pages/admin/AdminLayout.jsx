@@ -6,24 +6,28 @@ export default function AdminLayout({ children }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   return (
-    <div className="flex h-screen overflow-hidden">
+    <div className="flex h-screen w-full overflow-hidden bg-gray-100">
       {/* ADMIN SIDEBAR */}
       <AdminSidebar open={sidebarOpen} setOpen={setSidebarOpen} />
 
-      {/* MAIN CONTENT */}
-      <div className="flex-1 flex flex-col">
-        <Navbar toggleSidebar={() => setSidebarOpen(!sidebarOpen)} />
+      {/* MAIN AREA */}
+      <div className="flex flex-1 min-w-0 flex-col overflow-hidden">
+        {/* NAVBAR */}
+        <div className="shrink-0">
+          <Navbar toggleSidebar={() => setSidebarOpen((prev) => !prev)} />
+        </div>
 
+        {/* CONTENT */}
         <main
           className="
             flex-1
+            min-w-0
+            overflow-x-hidden
             overflow-y-auto
-            bg-gray-100
-            p-4
-            sm:p-6
+            bg-gray-50
           "
         >
-          {children}
+          <div className="w-full min-w-0">{children}</div>
         </main>
       </div>
     </div>

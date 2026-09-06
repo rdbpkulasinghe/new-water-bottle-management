@@ -17,6 +17,8 @@ export default function ProductionOutTable({
           <tr className="border-b">
             <th>Date & Time</th>
             <th>IN ID</th>
+            <th>Size</th>
+
             <th>Product</th>
             <th>Remarks</th>
             <th>Qty</th>
@@ -50,6 +52,8 @@ export default function ProductionOutTable({
                 </td>
 
                 <td className="p-2">#{r.prod_in_id}</td>
+
+                <td className="p-2">{r.size}</td>
 
                 <td className="p-2">{getProductType(r.product_type)}</td>
 

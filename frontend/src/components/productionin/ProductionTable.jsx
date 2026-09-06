@@ -37,6 +37,7 @@ export default function ProductionTable({
           <tr className="border-b bg-gray-100">
             <th className="p-3">ID</th>
             <th className="p-3">Date</th>
+            <th className="p-3">Size</th>
             <th className="p-3">Shift</th>
             <th className="p-3">Operator</th>
             <th className="p-3">Remarks</th>
@@ -47,7 +48,7 @@ export default function ProductionTable({
         <tbody>
           {productions.length === 0 ? (
             <tr>
-              <td colSpan="7" className="text-center p-5">
+              <td colSpan="8" className="text-center p-5">
                 No Productions Found
               </td>
             </tr>
@@ -56,6 +57,7 @@ export default function ProductionTable({
               <tr key={p.prod_in_id} className="border-b">
                 <td className="p-3">{p.prod_in_id}</td>
                 <td className="p-3">{p.in_date?.split("T")[0]}</td>
+                <td className="p-3">{p.size}</td>
                 <td className="p-3">{p.shift_name}</td>
                 <td className="p-3">{p.operator_name}</td>
                 <td className="p-3">{p.remarks}</td>

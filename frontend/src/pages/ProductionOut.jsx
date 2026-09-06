@@ -1,5 +1,5 @@
 import MainLayout from "../layouts/MainLayout";
-import ProductionOut from "../components/production/ProductionOut";
+import ProductionOut from "../components/productionout/ProductionOut";
 
 export default function ProductionOutPage() {
   return (

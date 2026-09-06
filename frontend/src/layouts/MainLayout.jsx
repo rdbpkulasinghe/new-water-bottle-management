@@ -6,25 +6,28 @@ export default function MainLayout({ children }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   return (
-    <div className="flex h-screen overflow-hidden bg-gray-100">
+    <div className="flex h-screen w-full overflow-hidden bg-gray-100">
       {/* SIDEBAR */}
       <Sidebar open={sidebarOpen} setOpen={setSidebarOpen} />
 
       {/* MAIN AREA */}
-      <div className="flex-1 flex flex-col">
+      <div className="flex flex-1 min-w-0 flex-col overflow-hidden">
         {/* NAVBAR */}
-        <Navbar toggleSidebar={() => setSidebarOpen(!sidebarOpen)} />
+        <div className="shrink-0">
+          <Navbar toggleSidebar={() => setSidebarOpen((prev) => !prev)} />
+        </div>
 
         {/* CONTENT */}
         <main
           className="
             flex-1
+            min-w-0
+            overflow-x-hidden
             overflow-y-auto
-            p-4
-            sm:p-5
+            bg-gray-50
           "
         >
-          {children}
+          <div className="w-full min-w-0">{children}</div>
         </main>
       </div>
     </div>

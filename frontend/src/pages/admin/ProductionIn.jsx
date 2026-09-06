@@ -1,5 +1,5 @@
 import AdminLayout from "./AdminLayout";
-import ProductionIn from "../../components/production/ProductionIn";
+import ProductionIn from "../../components/productionin/ProductionIn";
 
 export default function AdProductionIn() {
   return (
