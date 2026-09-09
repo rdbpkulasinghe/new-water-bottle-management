@@ -5,157 +5,104 @@ const ExcelJS = require("exceljs");
 // ======================================================
 // GET ALL PRODUCTION OUT
 // ======================================================
+
 const getProductionOut = async (req, res) => {
   try {
     const [rows] = await db.query(`
-      
       SELECT
-
         po.prod_out_id,
         po.prod_in_id,
-        po.product_id,
 
+        po.production_type,
+        po.filling_id,
+
+        po.product_id,
+        p.product_name,
         p.size,
 
         po.product_type,
         po.out_quantity,
         po.out_date,
         po.remarks,
+        po.label_material_id,
+        po.customer_id,
         po.created_at,
 
         pi.target_quantity,
-
 
         CASE
           WHEN po.product_type = 1 THEN 'Label'
           WHEN po.product_type = 2 THEN 'Bottle'
         END AS product_type_name,
 
-
+        CASE
+          WHEN po.production_type = 'NORMAL' THEN 'Normal'
+          WHEN po.production_type = 'FILLING' THEN 'Filling'
+        END AS production_type_name,
 
         (
-          SELECT COALESCE(SUM(out_quantity),0)
-
+          SELECT COALESCE(SUM(out_quantity), 0)
           FROM production_out
-
           WHERE prod_in_id = po.prod_in_id
-
           AND product_type = po.product_type
-
           AND is_active = 1
-
         ) AS used_quantity,
 
-
-
-
         CASE
+          WHEN po.product_type = 1 THEN
+            (
+              (
+                SELECT COALESCE(SUM(out_quantity), 0)
+                FROM production_out
+                WHERE prod_in_id = po.prod_in_id
+                AND product_type = 2
+                AND is_active = 1
+              )
+              -
+              (
+                SELECT COALESCE(SUM(out_quantity), 0)
+                FROM production_out
+                WHERE prod_in_id = po.prod_in_id
+                AND product_type = 1
+                AND is_active = 1
+              )
+            )
 
+          WHEN po.product_type = 2 THEN
+            (
+              pi.target_quantity
+              -
+              (
+                SELECT COALESCE(SUM(out_quantity), 0)
+                FROM production_out
+                WHERE prod_in_id = po.prod_in_id
+                AND product_type = 2
+                AND is_active = 1
+              )
+            )
 
-        -- LABEL REMAINING
-        WHEN po.product_type = 1 THEN
-
-
-        (
-
-          (
-
-            SELECT COALESCE(SUM(out_quantity),0)
-
-            FROM production_out
-
-            WHERE prod_in_id = po.prod_in_id
-
-            AND product_type = 2
-
-            AND is_active = 1
-
-          )
-
-
-          -
-
-          (
-
-            SELECT COALESCE(SUM(out_quantity),0)
-
-            FROM production_out
-
-            WHERE prod_in_id = po.prod_in_id
-
-            AND product_type = 1
-
-            AND is_active = 1
-
-          )
-
-        )
-
-
-
-
-        -- BOTTLE REMAINING
-        WHEN po.product_type = 2 THEN
-
-
-        (
-
-          pi.target_quantity
-
-          -
-
-          (
-
-            SELECT COALESCE(SUM(out_quantity),0)
-
-            FROM production_out
-
-            WHERE prod_in_id = po.prod_in_id
-
-            AND product_type = 2
-
-            AND is_active = 1
-
-          )
-
-        )
-
-
-
-        ELSE 0
-
-
+          ELSE 0
         END AS remaining_quantity
-
-
 
       FROM production_out po
 
-
       LEFT JOIN production_in pi
-
-      ON po.prod_in_id = pi.prod_in_id
+        ON po.prod_in_id = pi.prod_in_id
 
       LEFT JOIN products p
-  ON po.product_id = p.product_id
-
-
+        ON po.product_id = p.product_id
 
       WHERE po.is_active = 1
 
-
       ORDER BY po.prod_out_id DESC
-
-
     `);
 
     res.json(rows);
   } catch (error) {
-    console.log(error);
+    console.log("getProductionOut ERROR:", error);
 
     res.status(500).json({
       success: false,
-
       message: error.message,
     });
   }
@@ -164,6 +111,7 @@ const getProductionOut = async (req, res) => {
 // ======================================================
 // CREATE PRODUCTION OUT
 // ======================================================
+
 const createProductionOut = async (req, res) => {
   const connection = await db.getConnection();
 
@@ -180,20 +128,37 @@ const createProductionOut = async (req, res) => {
       customer_id,
     } = req.body;
 
-    // GET PRODUCTION DATA
+    // ==================================================
+    // BASIC VALIDATION
+    // ==================================================
+
+    if (!prod_in_id) {
+      throw new Error("Production IN is required");
+    }
+
+    if (!product_type) {
+      throw new Error("Product type is required");
+    }
+
+    if (!out_quantity || Number(out_quantity) <= 0) {
+      throw new Error("Out quantity must be greater than 0");
+    }
+
+    // ==================================================
+    // GET PRODUCTION IN
+    // ==================================================
 
     const [production] = await connection.query(
       `
-    SELECT 
-    product_id,
-    target_quantity
-
-    FROM production_in
-
-    WHERE prod_in_id=?
-
-    `,
-
+      SELECT
+        product_id,
+        target_quantity,
+        production_type,
+        filling_id
+      FROM production_in
+      WHERE prod_in_id = ?
+      AND is_active = 1
+      `,
       [prod_in_id],
     );
 
@@ -201,58 +166,89 @@ const createProductionOut = async (req, res) => {
       throw new Error("Production IN not found");
     }
 
-    const product_id = production[0].product_id;
+    const productionData = production[0];
 
-    const target = Number(production[0].target_quantity);
+    const product_id = productionData.product_id;
+    const target = Number(productionData.target_quantity);
+    const production_type = productionData.production_type;
+    const filling_id = productionData.filling_id;
 
-    // CHECK LIMIT
+    // ==================================================
+    // PRODUCTION TYPE VALIDATION
+    // ==================================================
+
+    if (!["NORMAL", "FILLING"].includes(production_type)) {
+      throw new Error("Invalid production type in Production IN");
+    }
+
+    // ==================================================
+    // FILLING VALIDATION
+    // ==================================================
+
+    if (production_type === "FILLING" && !filling_id) {
+      throw new Error("Filling ID not found for this production");
+    }
+
+    // ==================================================
+    // LABEL VALIDATION
+    // ==================================================
+
+    if (Number(product_type) === 1 && !label_material_id) {
+      throw new Error("Label material is required");
+    }
+
+    // ==================================================
+    // CHECK USED QUANTITY
+    // ==================================================
 
     const [used] = await connection.query(
       `
-    SELECT COALESCE(SUM(out_quantity),0) usedQty
-
-    FROM production_out
-
-    WHERE prod_in_id=?
-
-    AND product_type=?
-
-    AND is_active=1
-
-    `,
-
+      SELECT
+        COALESCE(SUM(out_quantity), 0) AS usedQty
+      FROM production_out
+      WHERE prod_in_id = ?
+      AND product_type = ?
+      AND is_active = 1
+      `,
       [prod_in_id, product_type],
     );
 
     const usedQty = Number(used[0].usedQty);
 
+    // ==================================================
+    // CHECK LIMIT
+    // ==================================================
+
     if (usedQty + Number(out_quantity) > target) {
       throw new Error(`Quantity exceeded. Remaining ${target - usedQty}`);
     }
 
-    // INSERT
+    // ==================================================
+    // INSERT PRODUCTION OUT
+    // ==================================================
 
     await connection.query(
       `
-    INSERT INTO production_out
-(
-  prod_in_id,
-  product_id,
-  product_type,
-  out_quantity,
-  out_date,
-  remarks,
-  label_material_id,
-  customer_id,
-  is_active
-)
-
-VALUES(?,?,?,?,?,?,?,?,1)
-
-    `,
-
+      INSERT INTO production_out
+      (
+        prod_in_id,
+        production_type,
+        filling_id,
+        product_id,
+        product_type,
+        out_quantity,
+        out_date,
+        remarks,
+        label_material_id,
+        customer_id,
+        is_active
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+      `,
       [
         prod_in_id,
+        production_type,
+        filling_id || null,
         product_id,
         product_type,
         out_quantity,
@@ -263,109 +259,135 @@ VALUES(?,?,?,?,?,?,?,?,1)
       ],
     );
 
+    // ==================================================
     // LABEL STOCK PROCESS
-
-    // LABEL STOCK PROCESS
+    // ==================================================
 
     if (Number(product_type) === 1) {
-      // GET LABEL STOCK
+      // ==================================================
+      // GET LABEL RAW MATERIAL STOCK
+      // ==================================================
 
       const [stock] = await connection.query(
         `
-    SELECT 
-      rms.stock_id,
-      rms.current_balance
+        SELECT
+          rms.stock_id,
+          rms.current_balance
 
-    FROM raw_material_stock rms
+        FROM raw_material_stock rms
 
-    INNER JOIN raw_material rm
-    ON rms.material_id = rm.material_id
+        INNER JOIN raw_material rm
+          ON rms.material_id = rm.material_id
 
-    WHERE rm.material_name_id = ?
+        WHERE rm.material_name_id = ?
 
-    AND (
-      (? IS NULL AND rms.customer_id IS NULL)
-      OR rms.customer_id = ?
-    )
+        AND (
+          (? IS NULL AND rms.customer_id IS NULL)
+          OR rms.customer_id = ?
+        )
 
-    AND rms.current_balance > 0
+        AND rms.current_balance > 0
 
-    ORDER BY rms.stock_id ASC
-    `,
+        ORDER BY rms.stock_id ASC
+        `,
         [label_material_id, customer_id || null, customer_id || null],
       );
 
       let qty = Number(out_quantity);
 
-      // DEDUCT FIFO STOCK
+      // ==================================================
+      // FIFO DEDUCTION
+      // ==================================================
 
       for (const row of stock) {
-        if (qty <= 0) break;
+        if (qty <= 0) {
+          break;
+        }
 
         const deduct = Math.min(qty, Number(row.current_balance));
 
         await connection.query(
           `
-      UPDATE raw_material_stock
-
-      SET 
-      current_balance = current_balance - ?,
-      total_issue_qty = total_issue_qty + ?
-
-      WHERE stock_id=?
-      `,
+          UPDATE raw_material_stock
+          SET
+            current_balance = current_balance - ?,
+            total_issue_qty = total_issue_qty + ?
+          WHERE stock_id = ?
+          `,
           [deduct, deduct, row.stock_id],
         );
 
         qty -= deduct;
       }
 
+      // ==================================================
+      // CHECK STOCK
+      // ==================================================
+
       if (qty > 0) {
         throw new Error("Not enough label raw material stock");
       }
 
-      // SAVE FINISHED GOODS STOCK
+      // ==================================================
+      // GET FINISHED GOODS STOCK
+      // ==================================================
 
       const [fg] = await connection.query(
         `
-    SELECT *
+        SELECT
+          stock_id,
+          out_quantity,
+          current_balance
 
-    FROM finished_goods_stock
+        FROM finished_goods_stock
 
-    WHERE product_id=?
+        WHERE product_id = ?
 
-    AND label_material_id=?
+        AND (
+          (? IS NULL AND filling_id IS NULL)
+          OR filling_id = ?
+        )
 
-    AND (
-       (? IS NULL AND customer_id IS NULL)
-       OR customer_id=?
-    )
+        AND label_material_id = ?
 
-    `,
+        AND (
+          (? IS NULL AND customer_id IS NULL)
+          OR customer_id = ?
+        )
+
+        LIMIT 1
+        `,
         [
           product_id,
+          filling_id || null,
+          filling_id || null,
           label_material_id,
           customer_id || null,
           customer_id || null,
         ],
       );
 
+      // ==================================================
+      // CREATE FG STOCK
+      // ==================================================
+
       if (fg.length === 0) {
         await connection.query(
           `
-      INSERT INTO finished_goods_stock
-      (
-        product_id,
-        label_material_id,
-        customer_id,
-        out_quantity,
-        current_balance
-      )
-
-      VALUES(?,?,?,?,?)
-      `,
+          INSERT INTO finished_goods_stock
+          (
+            product_id,
+            filling_id,
+            label_material_id,
+            customer_id,
+            out_quantity,
+            current_balance
+          )
+          VALUES (?, ?, ?, ?, ?, ?)
+          `,
           [
             product_id,
+            filling_id || null,
             label_material_id,
             customer_id || null,
             out_quantity,
@@ -373,37 +395,60 @@ VALUES(?,?,?,?,?,?,?,?,1)
           ],
         );
       } else {
+        // ==================================================
+        // UPDATE FG STOCK
+        // ==================================================
+
         await connection.query(
           `
-      UPDATE finished_goods_stock
+          UPDATE finished_goods_stock
 
-      SET
-      out_quantity = out_quantity + ?,
-      current_balance = current_balance + ?
+          SET
+            out_quantity = out_quantity + ?,
+            current_balance = current_balance + ?
 
-      WHERE stock_id=?
-
-      `,
+          WHERE stock_id = ?
+          `,
           [out_quantity, out_quantity, fg[0].stock_id],
         );
       }
     }
 
+    // ==================================================
+    // COMMIT
+    // ==================================================
+
     await connection.commit();
+
+    // ==================================================
+    // UPDATE PRODUCTION STATUS
+    // ==================================================
 
     await updateProductionStatus(prod_in_id);
 
-    res.json({
+    // ==================================================
+    // RESPONSE
+    // ==================================================
+
+    res.status(201).json({
       success: true,
 
-      message: "Production Out created",
+      message:
+        production_type === "FILLING"
+          ? "Filling Production Out created successfully"
+          : "Production Out created successfully",
+
+      prod_in_id,
+      production_type,
+      filling_id: filling_id || null,
     });
   } catch (error) {
     await connection.rollback();
 
+    console.log("createProductionOut ERROR:", error);
+
     res.status(500).json({
       success: false,
-
       message: error.message,
     });
   } finally {
@@ -414,6 +459,7 @@ VALUES(?,?,?,?,?,?,?,?,1)
 // ======================================================
 // UPDATE PRODUCTION OUT
 // ======================================================
+
 const updateProductionOut = async (req, res) => {
   const connection = await db.getConnection();
 
@@ -422,182 +468,306 @@ const updateProductionOut = async (req, res) => {
 
     const { id } = req.params;
 
-    const { prod_in_id, product_type, out_quantity, out_date, remarks } =
-      req.body;
+    const {
+      prod_in_id,
+      product_type,
+      out_quantity,
+      out_date,
+      remarks,
+      label_material_id,
+      customer_id,
+    } = req.body;
 
-    // OLD DATA
+    // ==================================================
+    // GET OLD RECORD
+    // ==================================================
 
     const [oldRows] = await connection.query(
       `
-SELECT *
-
-FROM production_out
-
-WHERE prod_out_id=?
-
-AND is_active=1
-
-`,
-
+      SELECT *
+      FROM production_out
+      WHERE prod_out_id = ?
+      AND is_active = 1
+      `,
       [id],
     );
 
     if (oldRows.length === 0) {
-      throw new Error("Record not found");
+      throw new Error("Production out record not found");
     }
 
     const old = oldRows[0];
 
-    // GET NEW PRODUCT
+    // ==================================================
+    // GET NEW PRODUCTION
+    // ==================================================
 
     const [prod] = await connection.query(
       `
-SELECT product_id,target_quantity
+      SELECT
+        product_id,
+        target_quantity,
+        production_type,
+        filling_id
 
-FROM production_in
+      FROM production_in
 
-WHERE prod_in_id=?
-
-`,
-
+      WHERE prod_in_id = ?
+      AND is_active = 1
+      `,
       [prod_in_id],
     );
 
-    const product_id = prod[0].product_id;
+    if (prod.length === 0) {
+      throw new Error("Production IN not found");
+    }
 
-    // ================================
-    // REMOVE OLD LABEL STOCK
-    // ================================
+    const newProduction = prod[0];
+
+    const product_id = newProduction.product_id;
+    const target = Number(newProduction.target_quantity);
+    const production_type = newProduction.production_type;
+    const filling_id = newProduction.filling_id;
+
+    // ==================================================
+    // FILLING VALIDATION
+    // ==================================================
+
+    if (production_type === "FILLING" && !filling_id) {
+      throw new Error("Filling ID not found for this production");
+    }
+
+    // ==================================================
+    // LABEL VALIDATION
+    // ==================================================
+
+    if (Number(product_type) === 1 && !label_material_id) {
+      throw new Error("Label material is required");
+    }
+
+    // ==================================================
+    // CHECK QUANTITY
+    // ==================================================
+
+    const [used] = await connection.query(
+      `
+      SELECT
+        COALESCE(SUM(out_quantity), 0) AS usedQty
+
+      FROM production_out
+
+      WHERE prod_in_id = ?
+
+      AND product_type = ?
+
+      AND prod_out_id != ?
+
+      AND is_active = 1
+      `,
+      [prod_in_id, product_type, id],
+    );
+
+    const usedQty = Number(used[0].usedQty);
+
+    if (usedQty + Number(out_quantity) > target) {
+      throw new Error(`Quantity exceeded. Remaining ${target - usedQty}`);
+    }
+
+    // ==================================================
+    // REMOVE OLD FG STOCK
+    // ==================================================
 
     if (Number(old.product_type) === 1) {
       await connection.query(
         `
-UPDATE finished_goods_stock
+        UPDATE finished_goods_stock
 
-SET
+        SET
+          out_quantity =
+            out_quantity - ?,
 
-out_quantity =
-out_quantity - ?,
+          current_balance =
+            current_balance - ?
 
+        WHERE product_id = ?
 
-current_balance =
-current_balance - ?
+        AND (
+          (? IS NULL AND filling_id IS NULL)
+          OR filling_id = ?
+        )
 
+        AND label_material_id = ?
 
-WHERE product_id=?
-
-`,
-
-        [old.out_quantity, old.out_quantity, old.product_id],
+        AND (
+          (? IS NULL AND customer_id IS NULL)
+          OR customer_id = ?
+        )
+        `,
+        [
+          old.out_quantity,
+          old.out_quantity,
+          old.product_id,
+          old.filling_id || null,
+          old.filling_id || null,
+          old.label_material_id,
+          old.customer_id || null,
+          old.customer_id || null,
+        ],
       );
     }
 
-    // ================================
-    // UPDATE RECORD
-    // ================================
+    // ==================================================
+    // UPDATE PRODUCTION OUT
+    // ==================================================
 
     await connection.query(
       `
-UPDATE production_out
+      UPDATE production_out
 
-SET
+      SET
+        prod_in_id = ?,
+        production_type = ?,
+        filling_id = ?,
+        product_id = ?,
+        product_type = ?,
+        out_quantity = ?,
+        out_date = ?,
+        remarks = ?,
+        label_material_id = ?,
+        customer_id = ?
 
-prod_in_id=?,
-
-product_id=?,
-
-product_type=?,
-
-out_quantity=?,
-
-out_date=?,
-
-remarks=?
-
-WHERE prod_out_id=?
-
-`,
-
+      WHERE prod_out_id = ?
+      `,
       [
         prod_in_id,
+        production_type,
+        filling_id || null,
         product_id,
         product_type,
         out_quantity,
         out_date,
         remarks,
+        label_material_id || null,
+        customer_id || null,
         id,
       ],
     );
 
-    // ================================
-    // ADD NEW LABEL STOCK
-    // ================================
+    // ==================================================
+    // ADD NEW FG STOCK
+    // ==================================================
 
     if (Number(product_type) === 1) {
       const [stock] = await connection.query(
         `
-SELECT *
+        SELECT
+          stock_id
 
-FROM finished_goods_stock
+        FROM finished_goods_stock
 
-WHERE product_id=?
+        WHERE product_id = ?
 
-`,
+        AND (
+          (? IS NULL AND filling_id IS NULL)
+          OR filling_id = ?
+        )
 
-        [product_id],
+        AND label_material_id = ?
+
+        AND (
+          (? IS NULL AND customer_id IS NULL)
+          OR customer_id = ?
+        )
+
+        LIMIT 1
+        `,
+        [
+          product_id,
+          filling_id || null,
+          filling_id || null,
+          label_material_id,
+          customer_id || null,
+          customer_id || null,
+        ],
       );
+
+      // ==================================================
+      // CREATE NEW STOCK ROW
+      // ==================================================
 
       if (stock.length === 0) {
         await connection.query(
           `
-INSERT INTO finished_goods_stock
+          INSERT INTO finished_goods_stock
+          (
+            product_id,
+            filling_id,
+            label_material_id,
+            customer_id,
+            out_quantity,
+            current_balance
+          )
 
-(product_id,out_quantity,current_balance)
-
-VALUES(?,?,?)
-
-`,
-
-          [product_id, out_quantity, out_quantity],
+          VALUES (?, ?, ?, ?, ?, ?)
+          `,
+          [
+            product_id,
+            filling_id || null,
+            label_material_id,
+            customer_id || null,
+            out_quantity,
+            out_quantity,
+          ],
         );
       } else {
+        // ==================================================
+        // UPDATE EXISTING STOCK
+        // ==================================================
+
         await connection.query(
           `
-UPDATE finished_goods_stock
+          UPDATE finished_goods_stock
 
-SET
+          SET
+            out_quantity =
+              out_quantity + ?,
 
-out_quantity =
-out_quantity + ?,
+            current_balance =
+              current_balance + ?
 
-
-current_balance =
-current_balance + ?
-
-WHERE product_id=?
-
-`,
-
-          [out_quantity, out_quantity, product_id],
+          WHERE stock_id = ?
+          `,
+          [out_quantity, out_quantity, stock[0].stock_id],
         );
       }
     }
+
+    // ==================================================
+    // COMMIT
+    // ==================================================
 
     await connection.commit();
 
     await updateProductionStatus(prod_in_id);
 
+    // ==================================================
+    // RESPONSE
+    // ==================================================
+
     res.json({
       success: true,
+      message: "Production Out updated successfully",
 
-      message: "Updated successfully",
+      production_type,
+      filling_id: filling_id || null,
     });
   } catch (error) {
     await connection.rollback();
 
+    console.log("updateProductionOut ERROR:", error);
+
     res.status(500).json({
       success: false,
-
       message: error.message,
     });
   } finally {
@@ -608,6 +778,7 @@ WHERE product_id=?
 // ======================================================
 // DELETE PRODUCTION OUT
 // ======================================================
+
 const deleteProductionOut = async (req, res) => {
   const connection = await db.getConnection();
 
@@ -616,20 +787,17 @@ const deleteProductionOut = async (req, res) => {
 
     const { id } = req.params;
 
+    // ==================================================
     // GET CURRENT RECORD
+    // ==================================================
 
     const [rows] = await connection.query(
       `
       SELECT *
-
       FROM production_out
-
-      WHERE prod_out_id=?
-
-      AND is_active=1
-
+      WHERE prod_out_id = ?
+      AND is_active = 1
       `,
-
       [id],
     );
 
@@ -639,7 +807,9 @@ const deleteProductionOut = async (req, res) => {
 
     const current = rows[0];
 
-    // REMOVE FINISHED STOCK ONLY LABEL
+    // ==================================================
+    // REMOVE FG STOCK
+    // ==================================================
 
     if (Number(current.product_type) === 1) {
       await connection.query(
@@ -647,37 +817,57 @@ const deleteProductionOut = async (req, res) => {
         UPDATE finished_goods_stock
 
         SET
+          out_quantity =
+            out_quantity - ?,
 
-        out_quantity =
-        out_quantity - ?,
+          current_balance =
+            current_balance - ?
 
+        WHERE product_id = ?
 
-        current_balance =
-        current_balance - ?
+        AND (
+          (? IS NULL AND filling_id IS NULL)
+          OR filling_id = ?
+        )
 
+        AND label_material_id = ?
 
-        WHERE product_id=?
-
+        AND (
+          (? IS NULL AND customer_id IS NULL)
+          OR customer_id = ?
+        )
         `,
-
-        [current.out_quantity, current.out_quantity, current.product_id],
+        [
+          current.out_quantity,
+          current.out_quantity,
+          current.product_id,
+          current.filling_id || null,
+          current.filling_id || null,
+          current.label_material_id,
+          current.customer_id || null,
+          current.customer_id || null,
+        ],
       );
     }
 
+    // ==================================================
     // SOFT DELETE
+    // ==================================================
 
     await connection.query(
       `
       UPDATE production_out
 
-      SET is_active=0
+      SET is_active = 0
 
-      WHERE prod_out_id=?
-
+      WHERE prod_out_id = ?
       `,
-
       [id],
     );
+
+    // ==================================================
+    // COMMIT
+    // ==================================================
 
     await connection.commit();
 
@@ -685,15 +875,15 @@ const deleteProductionOut = async (req, res) => {
 
     res.json({
       success: true,
-
-      message: "Deleted successfully",
+      message: "Production Out deleted successfully",
     });
   } catch (error) {
     await connection.rollback();
 
+    console.log("deleteProductionOut ERROR:", error);
+
     res.status(500).json({
       success: false,
-
       message: error.message,
     });
   } finally {
@@ -723,6 +913,9 @@ const exportMonthlyProductionOut = async (req, res) => {
         po.prod_out_id,
         po.prod_in_id,
 
+        po.production_type,
+        po.filling_id,
+
         po.product_id,
 
         p.product_name,
@@ -733,127 +926,125 @@ const exportMonthlyProductionOut = async (req, res) => {
         po.out_date,
         po.remarks,
 
-
         pi.target_quantity,
         pi.in_date,
 
-
         (
-          SELECT COALESCE(SUM(out_quantity),0)
+          SELECT
+            COALESCE(
+              SUM(out_quantity),
+              0
+            )
 
           FROM production_out
 
-          WHERE prod_in_id = po.prod_in_id
+          WHERE prod_in_id =
+            po.prod_in_id
 
-          AND product_type = po.product_type
+          AND product_type =
+            po.product_type
 
           AND is_active = 1
 
         ) AS used_quantity,
 
-
-
         CASE
 
-          -- LABEL REMAINING
           WHEN po.product_type = 1 THEN
 
-          (
-
             (
+              (
+                SELECT
+                  COALESCE(
+                    SUM(out_quantity),
+                    0
+                  )
 
-              SELECT COALESCE(SUM(out_quantity),0)
+                FROM production_out
 
-              FROM production_out
+                WHERE prod_in_id =
+                  po.prod_in_id
 
-              WHERE prod_in_id = po.prod_in_id
+                AND product_type = 2
 
-              AND product_type = 2
+                AND is_active = 1
+              )
 
-              AND is_active = 1
+              -
 
+              (
+                SELECT
+                  COALESCE(
+                    SUM(out_quantity),
+                    0
+                  )
+
+                FROM production_out
+
+                WHERE prod_in_id =
+                  po.prod_in_id
+
+                AND product_type = 1
+
+                AND is_active = 1
+              )
             )
 
-
-            -
-
-            (
-
-              SELECT COALESCE(SUM(out_quantity),0)
-
-              FROM production_out
-
-              WHERE prod_in_id = po.prod_in_id
-
-              AND product_type = 1
-
-              AND is_active = 1
-
-            )
-
-          )
-
-
-
-          -- BOTTLE REMAINING
           WHEN po.product_type = 2 THEN
 
-          (
-
-            pi.target_quantity
-
-            -
-
             (
+              pi.target_quantity
 
-              SELECT COALESCE(SUM(out_quantity),0)
+              -
 
-              FROM production_out
+              (
+                SELECT
+                  COALESCE(
+                    SUM(out_quantity),
+                    0
+                  )
 
-              WHERE prod_in_id = po.prod_in_id
+                FROM production_out
 
-              AND product_type = 2
+                WHERE prod_in_id =
+                  po.prod_in_id
 
-              AND is_active = 1
+                AND product_type = 2
 
+                AND is_active = 1
+              )
             )
-
-          )
-
 
           ELSE 0
 
-
         END AS remaining_quantity
-
-
 
       FROM production_out po
 
-
       LEFT JOIN production_in pi
-
-      ON po.prod_in_id = pi.prod_in_id
-
-
+        ON po.prod_in_id =
+          pi.prod_in_id
 
       LEFT JOIN products p
-
-      ON po.product_id = p.product_id
-
-
+        ON po.product_id =
+          p.product_id
 
       WHERE po.is_active = 1
 
+      AND DATE_FORMAT(
+        po.out_date,
+        '%Y-%m'
+      ) = ?
 
-      AND DATE_FORMAT(po.out_date, '%Y-%m') = ?
-
-
-      ORDER BY po.out_date DESC
-
+      ORDER BY
+        po.out_date DESC
       `,
       [month],
     );
+
+    // ==================================================
+    // CREATE EXCEL
+    // ==================================================
 
     const workbook = new ExcelJS.Workbook();
 
@@ -870,6 +1061,18 @@ const exportMonthlyProductionOut = async (req, res) => {
         header: "Production In ID",
         key: "prod_in_id",
         width: 20,
+      },
+
+      {
+        header: "Production Type",
+        key: "production_type",
+        width: 20,
+      },
+
+      {
+        header: "Filling ID",
+        key: "filling_id",
+        width: 15,
       },
 
       {
@@ -933,11 +1136,20 @@ const exportMonthlyProductionOut = async (req, res) => {
       },
     ];
 
+    // ==================================================
+    // ADD ROWS
+    // ==================================================
+
     rows.forEach((row) => {
       worksheet.addRow({
         prod_out_id: row.prod_out_id,
 
         prod_in_id: row.prod_in_id,
+
+        production_type:
+          row.production_type === "FILLING" ? "Filling" : "Normal",
+
+        filling_id: row.filling_id || "",
 
         product_id: row.product_id,
 
@@ -955,15 +1167,25 @@ const exportMonthlyProductionOut = async (req, res) => {
 
         target_quantity: row.target_quantity,
 
-        out_date: row.out_date ? row.out_date.toISOString().split("T")[0] : "",
+        out_date: row.out_date
+          ? new Date(row.out_date).toISOString().split("T")[0]
+          : "",
 
         remarks: row.remarks,
       });
     });
 
+    // ==================================================
+    // HEADER STYLE
+    // ==================================================
+
     worksheet.getRow(1).font = {
       bold: true,
     };
+
+    // ==================================================
+    // RESPONSE
+    // ==================================================
 
     res.setHeader(
       "Content-Type",
@@ -979,13 +1201,11 @@ const exportMonthlyProductionOut = async (req, res) => {
 
     res.end();
   } catch (error) {
-    console.log(error);
+    console.log("exportMonthlyProductionOut ERROR:", error);
 
     res.status(500).json({
       success: false,
-
       message: "Failed to export report",
-
       error: error.message,
     });
   }
@@ -997,12 +1217,8 @@ const exportMonthlyProductionOut = async (req, res) => {
 
 module.exports = {
   getProductionOut,
-
   createProductionOut,
-
   updateProductionOut,
-
   deleteProductionOut,
-
   exportMonthlyProductionOut,
 };

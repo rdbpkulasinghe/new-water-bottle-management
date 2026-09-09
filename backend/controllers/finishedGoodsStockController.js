@@ -6,14 +6,18 @@ const getFinishedGoodsStock = async (req, res) => {
       SELECT
         f.stock_id,
         f.product_id,
+
         p.product_name,
         p.size,
+
+        f.filling_id,
 
         f.label_material_id,
         f.label_type,
         f.customer_id,
 
         CASE
+          WHEN f.filling_id IS NOT NULL THEN 'Filling'
           WHEN f.customer_id IS NULL THEN 'Company'
           ELSE c.customer_name
         END AS owner_name,
@@ -36,9 +40,10 @@ const getFinishedGoodsStock = async (req, res) => {
 
     res.json(rows);
   } catch (err) {
-    console.log(err);
+    console.log("getFinishedGoodsStock ERROR:", err);
 
     res.status(500).json({
+      success: false,
       message: err.message,
     });
   }
