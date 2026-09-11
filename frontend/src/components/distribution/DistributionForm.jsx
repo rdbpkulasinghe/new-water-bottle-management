@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+
 import {
   createDistribution,
   updateDistribution,
@@ -29,6 +30,7 @@ export default function DistributionForm({
     {
       stock_owner: "",
       stock_customer_id: "",
+      filling_id: "",
       stock_size: "",
       product_id: "",
       quantity: "",
@@ -47,7 +49,6 @@ export default function DistributionForm({
     const loadFinishedGoods = async () => {
       try {
         const response = await getFinishedGoodsStock();
-
         setFinishedGoods(response.data);
       } catch (err) {
         console.log(err);
@@ -74,17 +75,19 @@ export default function DistributionForm({
       setItems(
         editing.items.map((item) => ({
           stock_owner:
-            item.owner_type || (item.customer_id ? "CUSTOMER" : "COMPANY"),
+            item.owner_type ||
+            (item.filling_id
+              ? "FILLING"
+              : item.customer_id
+                ? "CUSTOMER"
+                : "COMPANY"),
 
           stock_customer_id: item.customer_id || "",
-
+          filling_id: item.filling_id || "",
           stock_size: item.size || "",
-
-          product_id: item.product_id,
-
-          quantity: item.quantity,
-
-          unit_price: item.unit_price,
+          product_id: item.product_id || "",
+          quantity: item.quantity || "",
+          unit_price: item.unit_price || "",
         })),
       );
     }
@@ -110,43 +113,155 @@ export default function DistributionForm({
 
     data[index][field] = value;
 
-    // =========================
+    // =====================================
     // OWNER CHANGE
-    // =========================
+    // =====================================
 
     if (field === "stock_owner") {
       data[index].stock_customer_id = "";
+      data[index].filling_id = "";
       data[index].stock_size = "";
       data[index].product_id = "";
+      data[index].quantity = "";
     }
 
-    // =========================
+    // =====================================
+    // FILLING CHANGE
+    // AUTO SIZE / PRODUCT / QUANTITY
+    // =====================================
+
+    if (field === "filling_id") {
+      data[index].stock_size = "";
+      data[index].product_id = "";
+      data[index].stock_customer_id = "";
+      data[index].quantity = "";
+
+      if (value) {
+        const fillingStock = finishedGoods.filter(
+          (stock) =>
+            stock.filling_id != null &&
+            String(stock.filling_id) === String(value) &&
+            Number(stock.current_balance || 0) > 0,
+        );
+
+        if (fillingStock.length > 0) {
+          const selectedStock = fillingStock[0];
+
+          data[index].filling_id = selectedStock.filling_id;
+          data[index].stock_size = selectedStock.size || "";
+          data[index].product_id = selectedStock.product_id || "";
+          data[index].stock_customer_id = selectedStock.customer_id || "";
+
+          // ONLY FILLING -> AUTO QUANTITY
+          data[index].quantity = selectedStock.current_balance || "";
+        }
+      }
+    }
+
+    // =====================================
     // SIZE CHANGE
-    // =========================
+    // =====================================
 
     if (field === "stock_size") {
       data[index].product_id = "";
       data[index].stock_customer_id = "";
+
+      // Do not auto quantity for company/customer
+      data[index].quantity = "";
+
+      // ONLY FILLING
+      if (
+        data[index].stock_owner === "FILLING" &&
+        data[index].filling_id &&
+        value
+      ) {
+        const selectedStock = finishedGoods.find(
+          (stock) =>
+            stock.filling_id != null &&
+            String(stock.filling_id) === String(data[index].filling_id) &&
+            String(stock.size) === String(value) &&
+            Number(stock.current_balance || 0) > 0,
+        );
+
+        if (selectedStock) {
+          data[index].product_id = selectedStock.product_id || "";
+
+          data[index].stock_customer_id = selectedStock.customer_id || "";
+
+          data[index].quantity = selectedStock.current_balance || "";
+        }
+      }
     }
 
-    // =========================
+    // =====================================
     // PRODUCT CHANGE
-    // =========================
+    // =====================================
 
     if (field === "product_id") {
-      const selected = finishedGoods.find(
-        (p) =>
-          String(p.product_id) === String(value) &&
-          p.owner_type === data[index].stock_owner &&
-          String(p.size) === String(data[index].stock_size),
-      );
+      const selected = finishedGoods.find((p) => {
+        const sameProduct = String(p.product_id) === String(value);
+
+        const sameSize = String(p.size) === String(data[index].stock_size);
+
+        const hasStock = Number(p.current_balance || 0) > 0;
+
+        // COMPANY
+        if (data[index].stock_owner === "COMPANY") {
+          return (
+            sameProduct &&
+            sameSize &&
+            p.filling_id == null &&
+            p.customer_id == null &&
+            hasStock
+          );
+        }
+
+        // CUSTOMER
+        if (data[index].stock_owner === "CUSTOMER") {
+          return (
+            sameProduct &&
+            sameSize &&
+            p.filling_id == null &&
+            p.customer_id != null &&
+            hasStock
+          );
+        }
+
+        // FILLING
+        if (data[index].stock_owner === "FILLING") {
+          return (
+            sameProduct &&
+            sameSize &&
+            p.filling_id != null &&
+            String(p.filling_id) === String(data[index].filling_id) &&
+            hasStock
+          );
+        }
+
+        return false;
+      });
 
       if (selected) {
         data[index].stock_customer_id = selected.customer_id || "";
+
+        // ONLY FILLING -> AUTO QUANTITY
+        if (selected.filling_id != null) {
+          data[index].filling_id = selected.filling_id;
+
+          data[index].quantity = selected.current_balance || "";
+        }
       }
     }
 
     setItems(data);
+
+    setErrors((prev) => {
+      const newErrors = { ...prev };
+
+      delete newErrors[`${field}_${index}`];
+
+      return newErrors;
+    });
   };
 
   // =====================================
@@ -159,6 +274,7 @@ export default function DistributionForm({
       {
         stock_owner: "",
         stock_customer_id: "",
+        filling_id: "",
         stock_size: "",
         product_id: "",
         quantity: "",
@@ -199,6 +315,10 @@ export default function DistributionForm({
     items.forEach((item, i) => {
       if (!item.stock_owner) {
         e[`owner_${i}`] = "Stock owner required";
+      }
+
+      if (item.stock_owner === "FILLING" && !item.filling_id) {
+        e[`filling_${i}`] = "Filling required";
       }
 
       if (!item.product_id) {
@@ -247,11 +367,15 @@ export default function DistributionForm({
               ? Number(item.stock_customer_id)
               : null,
 
+          filling_id: item.stock_owner === "FILLING" ? item.filling_id : null,
+
           quantity: Number(item.quantity),
 
           unit_price: Number(item.unit_price),
         })),
       };
+
+      console.log("DISTRIBUTION PAYLOAD:", data);
 
       if (editing) {
         await updateDistribution(editing.distribution_id, data);
@@ -278,13 +402,15 @@ export default function DistributionForm({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       <div className="w-full max-w-5xl max-h-[95vh] overflow-y-auto rounded-2xl bg-white shadow-2xl">
-        {/* ================= HEADER ================= */}
+        {/* HEADER */}
+
         <div className="sticky top-0 z-10 border-b bg-white px-6 py-4">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-xl font-bold text-gray-800">
                 {editing ? "Edit Distribution" : "Add Distribution"}
               </h2>
+
               <p className="mt-1 text-sm text-gray-500">
                 Add customer, invoice and finished goods details
               </p>
@@ -301,20 +427,24 @@ export default function DistributionForm({
         </div>
 
         <form onSubmit={handleSubmit} className="p-6">
-          {/* ================= ERROR ================= */}
+          {/* ERROR */}
+
           {error && (
             <div className="mb-5 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
               <span className="font-semibold">Error:</span>
+
               {error}
             </div>
           )}
 
-          {/* ================= DISTRIBUTION DETAILS ================= */}
+          {/* DISTRIBUTION DETAILS */}
+
           <div className="mb-7 rounded-xl border border-gray-200 bg-gray-50 p-5">
             <div className="mb-4">
               <h3 className="font-semibold text-gray-800">
                 Distribution Details
               </h3>
+
               <p className="text-sm text-gray-500">
                 Select the customer and enter distribution information
               </p>
@@ -322,6 +452,7 @@ export default function DistributionForm({
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               {/* CUSTOMER */}
+
               <div>
                 <label className="mb-1.5 block text-sm font-medium text-gray-700">
                   Customer <span className="text-red-500">*</span>
@@ -362,6 +493,7 @@ export default function DistributionForm({
               </div>
 
               {/* DATE */}
+
               <div>
                 <label className="mb-1.5 block text-sm font-medium text-gray-700">
                   Distribution Date <span className="text-red-500">*</span>
@@ -372,9 +504,7 @@ export default function DistributionForm({
                   name="distribution_date"
                   value={formData.distribution_date}
                   onChange={handleChange}
-                  className={`w-full rounded-lg border px-3 py-2.5 text-sm outline-none transition
-                  focus:border-blue-500 focus:ring-2 focus:ring-blue-100
-                  ${
+                  className={`w-full rounded-lg border px-3 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 ${
                     errors.distribution_date
                       ? "border-red-400"
                       : "border-gray-300"
@@ -389,6 +519,7 @@ export default function DistributionForm({
               </div>
 
               {/* BOOK INVOICE */}
+
               <div>
                 <label className="mb-1.5 block text-sm font-medium text-gray-700">
                   Book Invoice No
@@ -406,14 +537,16 @@ export default function DistributionForm({
             </div>
           </div>
 
-          {/* ================= ITEMS HEADER ================= */}
+          {/* ITEMS HEADER */}
+
           <div className="mb-4 flex items-center justify-between">
             <div>
               <h3 className="text-lg font-semibold text-gray-800">
                 Distribution Items
               </h3>
+
               <p className="text-sm text-gray-500">
-                Select stock owner, size and product
+                Select stock owner, filling, size and product
               </p>
             </div>
 
@@ -422,20 +555,80 @@ export default function DistributionForm({
             </span>
           </div>
 
-          {/* ================= ITEMS ================= */}
+          {/* ITEMS */}
+
           <div className="space-y-4">
             {items.map((item, index) => {
-              const ownerProducts = finishedGoods.filter(
-                (stock) => stock.owner_type === item.stock_owner,
-              );
+              const ownerProducts = finishedGoods.filter((stock) => {
+                // COMPANY
+
+                if (item.stock_owner === "COMPANY") {
+                  return (
+                    stock.filling_id == null &&
+                    stock.customer_id == null &&
+                    Number(stock.current_balance || 0) > 0
+                  );
+                }
+
+                // CUSTOMER
+
+                if (item.stock_owner === "CUSTOMER") {
+                  return (
+                    stock.filling_id == null &&
+                    stock.customer_id != null &&
+                    Number(stock.current_balance || 0) > 0
+                  );
+                }
+
+                // FILLING
+
+                if (item.stock_owner === "FILLING") {
+                  return (
+                    stock.filling_id != null &&
+                    Number(stock.current_balance || 0) > 0
+                  );
+                }
+
+                return false;
+              });
+
+              // FILLING PRODUCTS
+
+              const fillingProducts =
+                item.stock_owner === "FILLING" && item.filling_id
+                  ? ownerProducts.filter(
+                      (stock) =>
+                        String(stock.filling_id) === String(item.filling_id),
+                    )
+                  : ownerProducts;
+
+              // AVAILABLE SIZES
 
               const availableSizes = [
-                ...new Set(ownerProducts.map((stock) => stock.size)),
-              ].filter(Boolean);
+                ...new Set(
+                  fillingProducts.map((stock) => stock.size).filter(Boolean),
+                ),
+              ];
 
-              const availableProducts = ownerProducts.filter(
+              // AVAILABLE PRODUCTS
+
+              const availableProducts = fillingProducts.filter(
                 (stock) => String(stock.size) === String(item.stock_size),
               );
+
+              // AVAILABLE FILLING IDS
+
+              const availableFillingIds = [
+                ...new Map(
+                  ownerProducts
+                    .filter(
+                      (stock) =>
+                        stock.filling_id != null &&
+                        Number(stock.current_balance || 0) > 0,
+                    )
+                    .map((stock) => [stock.filling_id, stock.filling_id]),
+                ).values(),
+              ];
 
               return (
                 <div
@@ -443,6 +636,7 @@ export default function DistributionForm({
                   className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition hover:border-gray-300"
                 >
                   {/* ITEM HEADER */}
+
                   <div className="mb-4 flex items-center justify-between">
                     <div className="flex items-center gap-3">
                       <div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-100 text-sm font-bold text-blue-700">
@@ -453,6 +647,7 @@ export default function DistributionForm({
                         <h4 className="font-semibold text-gray-800">
                           Product Item
                         </h4>
+
                         <p className="text-xs text-gray-500">
                           Select stock and quantity
                         </p>
@@ -471,9 +666,11 @@ export default function DistributionForm({
                     )}
                   </div>
 
-                  {/* ================= ROW 1 ================= */}
+                  {/* ROW 1 */}
+
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                     {/* OWNER */}
+
                     <div>
                       <label className="mb-1.5 block text-sm font-medium text-gray-700">
                         Stock Owner <span className="text-red-500">*</span>
@@ -484,17 +681,19 @@ export default function DistributionForm({
                         onChange={(e) =>
                           handleItemChange(index, "stock_owner", e.target.value)
                         }
-                        className={`w-full rounded-lg border px-3 py-2.5 text-sm outline-none transition
-                        focus:border-blue-500 focus:ring-2 focus:ring-blue-100
-                        ${
+                        className={`w-full rounded-lg border px-3 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 ${
                           errors[`owner_${index}`]
                             ? "border-red-400"
                             : "border-gray-300"
                         }`}
                       >
                         <option value="">Select stock owner</option>
+
                         <option value="COMPANY">Company</option>
+
                         <option value="CUSTOMER">Customer</option>
+
+                        <option value="FILLING">Filling</option>
                       </select>
 
                       {errors[`owner_${index}`] && (
@@ -504,7 +703,48 @@ export default function DistributionForm({
                       )}
                     </div>
 
+                    {/* FILLING ID */}
+
+                    {item.stock_owner === "FILLING" && (
+                      <div>
+                        <label className="mb-1.5 block text-sm font-medium text-gray-700">
+                          Filling ID <span className="text-red-500">*</span>
+                        </label>
+
+                        <select
+                          value={item.filling_id}
+                          onChange={(e) =>
+                            handleItemChange(
+                              index,
+                              "filling_id",
+                              e.target.value,
+                            )
+                          }
+                          className={`w-full rounded-lg border px-3 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 ${
+                            errors[`filling_${index}`]
+                              ? "border-red-400"
+                              : "border-gray-300"
+                          }`}
+                        >
+                          <option value="">Select filling</option>
+
+                          {availableFillingIds.map((fillingId) => (
+                            <option key={fillingId} value={fillingId}>
+                              {fillingId}
+                            </option>
+                          ))}
+                        </select>
+
+                        {errors[`filling_${index}`] && (
+                          <p className="mt-1 text-xs text-red-500">
+                            {errors[`filling_${index}`]}
+                          </p>
+                        )}
+                      </div>
+                    )}
+
                     {/* SIZE */}
+
                     <div>
                       <label className="mb-1.5 block text-sm font-medium text-gray-700">
                         Size
@@ -515,7 +755,9 @@ export default function DistributionForm({
                         onChange={(e) =>
                           handleItemChange(index, "stock_size", e.target.value)
                         }
-                        disabled={!item.stock_owner}
+                        disabled={
+                          !item.stock_owner || item.stock_owner === "FILLING"
+                        }
                         className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm outline-none transition disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
                       >
                         <option value="">Select size</option>
@@ -526,10 +768,17 @@ export default function DistributionForm({
                           </option>
                         ))}
                       </select>
+
+                      {item.stock_owner === "FILLING" && item.stock_size && (
+                        <p className="mt-1 text-xs text-green-600">
+                          Automatically selected from Filling ID
+                        </p>
+                      )}
                     </div>
                   </div>
 
-                  {/* ================= PRODUCT ================= */}
+                  {/* PRODUCT */}
+
                   <div className="mt-4">
                     <label className="mb-1.5 block text-sm font-medium text-gray-700">
                       Product <span className="text-red-500">*</span>
@@ -538,14 +787,24 @@ export default function DistributionForm({
                     <Select
                       options={availableProducts.map((p) => ({
                         value: p.product_id,
-                        label: `${p.product_name} | ${p.size} | ${p.owner_name}`,
+
+                        label:
+                          p.filling_id != null
+                            ? `${p.product_name} (F) | ${p.size} | ${p.filling_id}`
+                            : `${p.product_name} | ${p.size} | ${p.owner_name}`,
+
                         product: p,
                       }))}
                       value={
                         availableProducts
                           .map((p) => ({
                             value: p.product_id,
-                            label: `${p.product_name} | ${p.size} | ${p.owner_name}`,
+
+                            label:
+                              p.filling_id != null
+                                ? `${p.product_name} (F) | ${p.size} | ${p.filling_id}`
+                                : `${p.product_name} | ${p.size} | ${p.owner_name}`,
+
                             product: p,
                           }))
                           .find(
@@ -554,26 +813,54 @@ export default function DistributionForm({
                           ) || null
                       }
                       onChange={(selected) => {
-                        handleItemChange(
-                          index,
-                          "product_id",
-                          selected ? selected.value : "",
-                        );
+                        const selectedStock = selected?.product;
+
+                        const data = [...items];
+
+                        data[index].product_id =
+                          selectedStock?.product_id || "";
+
+                        data[index].stock_customer_id =
+                          selectedStock?.customer_id || "";
+
+                        // ONLY FILLING
+                        // AUTO QUANTITY
+
+                        if (selectedStock?.filling_id != null) {
+                          data[index].filling_id = selectedStock.filling_id;
+
+                          data[index].quantity =
+                            selectedStock.current_balance || "";
+                        }
+
+                        setItems(data);
                       }}
                       placeholder={
                         !item.stock_owner
                           ? "Select stock owner first..."
-                          : !item.stock_size
-                            ? "Select size first..."
-                            : "Search product..."
+                          : item.stock_owner === "FILLING" && !item.filling_id
+                            ? "Select filling first..."
+                            : item.stock_owner === "FILLING" && item.filling_id
+                              ? "Automatically selected"
+                              : !item.stock_size
+                                ? "Select size first..."
+                                : "Search product..."
                       }
                       isSearchable
-                      isClearable
-                      isDisabled={!item.stock_owner || !item.stock_size}
+                      isClearable={item.stock_owner !== "FILLING"}
+                      isDisabled={
+                        !item.stock_owner || item.stock_owner === "FILLING"
+                      }
                       className="text-sm"
                       classNamePrefix="product-select"
                       noOptionsMessage={() => "No products available"}
                     />
+
+                    {item.stock_owner === "FILLING" && item.product_id && (
+                      <p className="mt-1 text-xs text-green-600">
+                        Automatically selected from Filling ID
+                      </p>
+                    )}
 
                     {errors[`product_${index}`] && (
                       <p className="mt-1 text-xs text-red-500">
@@ -582,9 +869,11 @@ export default function DistributionForm({
                     )}
                   </div>
 
-                  {/* ================= QTY + PRICE ================= */}
+                  {/* QUANTITY + PRICE */}
+
                   <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
-                    {/* QTY */}
+                    {/* QUANTITY */}
+
                     <div>
                       <label className="mb-1.5 block text-sm font-medium text-gray-700">
                         Quantity <span className="text-red-500">*</span>
@@ -598,12 +887,19 @@ export default function DistributionForm({
                         onChange={(e) =>
                           handleItemChange(index, "quantity", e.target.value)
                         }
-                        className={`w-full rounded-lg border px-3 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 ${
+                        disabled={item.stock_owner === "FILLING"}
+                        className={`w-full rounded-lg border px-3 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500 ${
                           errors[`quantity_${index}`]
                             ? "border-red-400"
                             : "border-gray-300"
                         }`}
                       />
+
+                      {item.stock_owner === "FILLING" && item.quantity && (
+                        <p className="mt-1 text-xs text-green-600">
+                          Available filling stock automatically loaded
+                        </p>
+                      )}
 
                       {errors[`quantity_${index}`] && (
                         <p className="mt-1 text-xs text-red-500">
@@ -613,6 +909,7 @@ export default function DistributionForm({
                     </div>
 
                     {/* PRICE */}
+
                     <div>
                       <label className="mb-1.5 block text-sm font-medium text-gray-700">
                         Unit Price <span className="text-red-500">*</span>
@@ -646,7 +943,8 @@ export default function DistributionForm({
             })}
           </div>
 
-          {/* ================= ADD PRODUCT ================= */}
+          {/* ADD PRODUCT */}
+
           <button
             type="button"
             onClick={addRow}
@@ -656,7 +954,8 @@ export default function DistributionForm({
             Add Another Product
           </button>
 
-          {/* ================= REMARKS ================= */}
+          {/* REMARKS */}
+
           <div className="mt-6">
             <label className="mb-1.5 block text-sm font-medium text-gray-700">
               Remarks
@@ -672,7 +971,8 @@ export default function DistributionForm({
             />
           </div>
 
-          {/* ================= FOOTER ================= */}
+          {/* FOOTER */}
+
           <div className="mt-7 flex flex-col-reverse gap-3 border-t pt-5 sm:flex-row sm:justify-end">
             <button
               type="button"

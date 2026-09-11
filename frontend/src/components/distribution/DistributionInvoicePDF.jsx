@@ -12,6 +12,31 @@ export default function DistributionInvoicePDF({ record }) {
       year: "numeric",
     });
   };
+
+  const getOwnerTag = (item) => {
+    // FILLING
+    if (
+      item.filling_id !== null &&
+      item.filling_id !== undefined &&
+      item.filling_id !== ""
+    ) {
+      return " (F)";
+    }
+
+    // CUSTOMER
+    if (
+      item.owner_type === "CUSTOMER" ||
+      (item.customer_id !== null &&
+        item.customer_id !== undefined &&
+        item.customer_id !== "")
+    ) {
+      return " (C)";
+    }
+
+    // COMPANY
+    return "";
+  };
+
   const downloadPDF = () => {
     const invoiceNo = record.invoice_number || "PENDING";
 
@@ -21,16 +46,13 @@ export default function DistributionInvoicePDF({ record }) {
     // COMPANY HEADER
     // =========================
 
-    // Logo (499x283 ratio)
     doc.addImage(logo, "PNG", 14, 10, 38, 22);
 
-    // Company Name
     doc.setFont("helvetica", "bold");
     doc.setFontSize(16);
 
     doc.text("Sisilmin Water Suppliers (PVT) Ltd.", 58, 18);
 
-    // Address
     doc.setFont("helvetica", "normal");
     doc.setFontSize(9);
 
@@ -41,8 +63,6 @@ export default function DistributionInvoicePDF({ record }) {
     doc.text("Email : sisilminwaters@gmail.com", 58, 37);
 
     doc.text("BR No : PV00274898", 58, 43);
-
-    // Line
 
     doc.line(14, 50, 196, 50);
 
@@ -74,12 +94,16 @@ export default function DistributionInvoicePDF({ record }) {
     // ITEMS TABLE
     // =========================
 
-    const rows = record.items.map((item) => [
-      `${item.product_name} (${item.size})`,
-      item.quantity,
-      Number(item.unit_price).toFixed(2),
-      (item.quantity * item.unit_price).toFixed(2),
-    ]);
+    const rows = record.items.map((item) => {
+      const ownerTag = getOwnerTag(item);
+
+      return [
+        `${item.product_name} (${item.size})${ownerTag}`,
+        item.quantity,
+        Number(item.unit_price).toFixed(2),
+        (Number(item.quantity) * Number(item.unit_price)).toFixed(2),
+      ];
+    });
 
     autoTable(doc, {
       startY: 105,

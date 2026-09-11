@@ -6,10 +6,6 @@ export default function DistributionTable({
   setEditing,
   setIsOpen,
 }) {
-  // =========================
-  // DOWNLOAD PDF
-  // =========================
-
   const formatDate = (date) => {
     const d = new Date(date);
 
@@ -18,6 +14,21 @@ export default function DistributionTable({
       month: "short",
       year: "numeric",
     });
+  };
+
+  const getOwnerTag = (item) => {
+    // FILLING
+    if (item.filling_id != null) {
+      return <span className="ml-1 text-blue-600 font-semibold">(F)</span>;
+    }
+
+    // CUSTOMER
+    if (item.owner_type === "CUSTOMER" || item.customer_id != null) {
+      return <span className="ml-1 text-blue-600 font-semibold">(C)</span>;
+    }
+
+    // COMPANY
+    return null;
   };
 
   return (
@@ -43,6 +54,7 @@ export default function DistributionTable({
               <p className="text-sm text-blue-700 font-medium">
                 Invoice : {r.invoice_number || "PENDING"}
               </p>
+
               <p className="text-sm text-blue-700 font-medium">
                 Book Invoice : {r.book_invoice_no || "-"}
               </p>
@@ -55,23 +67,17 @@ export default function DistributionTable({
                 onClick={() => {
                   setEditing({
                     distribution_id: r.distribution_id,
-
                     customer_id: r.customer_id,
-
                     distribution_date: r.distribution_date,
-
                     book_invoice_no: r.book_invoice_no,
-
                     remarks: r.remarks,
+
                     items: r.items.map((item) => ({
                       product_id: item.product_id,
-
                       customer_id: item.customer_id || null,
-
                       owner_type: item.owner_type,
-
+                      filling_id: item.filling_id || null,
                       quantity: item.quantity,
-
                       unit_price: item.unit_price,
                     })),
                   });
@@ -93,45 +99,56 @@ export default function DistributionTable({
           </div>
 
           {/* ITEMS TABLE */}
-          <table className="w-full text-sm">
-            <thead className="bg-gray-100">
-              <tr>
-                <th className="border p-2 text-left">Product</th>
-                <th className="border p-2 text-center">Qty</th>
-                <th className="border p-2 text-center">Unit Price</th>
-                <th className="border p-2 text-center">Total</th>
-              </tr>
-            </thead>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-gray-100">
+                <tr>
+                  <th className="border p-2 text-left">Product</th>
 
-            <tbody>
-              {r.items.map((item, index) => (
-                <tr key={index}>
-                  <td className="border p-2">
-                    <div className="font-medium">{item.product_name}</div>
+                  <th className="border p-2 text-center">Qty</th>
 
-                    <div className="text-xs text-gray-500">
-                      Size : {item.size}
-                    </div>
-                  </td>
+                  <th className="border p-2 text-center">Unit Price</th>
 
-                  <td className="border text-center">{item.quantity}</td>
-
-                  <td className="border text-center">
-                    Rs. {Number(item.unit_price).toFixed(2)}
-                  </td>
-
-                  <td className="border text-center font-medium">
-                    Rs. {(item.quantity * item.unit_price).toFixed(2)}
-                  </td>
+                  <th className="border p-2 text-center">Total</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+
+              <tbody>
+                {r.items.map((item, index) => (
+                  <tr key={index}>
+                    <td className="border p-2">
+                      <div className="font-medium">
+                        {item.product_name}
+                        {getOwnerTag(item)}
+                      </div>
+
+                      <div className="text-xs text-gray-500">
+                        Size : {item.size}
+                      </div>
+                    </td>
+
+                    <td className="border text-center">{item.quantity}</td>
+
+                    <td className="border text-center">
+                      Rs. {Number(item.unit_price).toFixed(2)}
+                    </td>
+
+                    <td className="border text-center font-medium">
+                      Rs.{" "}
+                      {(
+                        Number(item.quantity) * Number(item.unit_price)
+                      ).toFixed(2)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
 
           {/* GRAND TOTAL */}
           <div className="flex justify-end p-4 border-t">
             <div className="text-lg font-bold">
-              Grand Total : Rs. {r.total.toFixed(2)}
+              Grand Total : Rs. {Number(r.total).toFixed(2)}
             </div>
           </div>
         </div>
