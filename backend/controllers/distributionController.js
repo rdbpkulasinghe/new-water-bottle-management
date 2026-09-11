@@ -2,34 +2,33 @@ const db = require("../config/db");
 const { createInvoice } = require("../services/invoiceService");
 const ExcelJS = require("exceljs");
 
-// =========================
+// =====================================================
 // GET ALL DISTRIBUTIONS
-// =========================
+// =====================================================
 
 const getDistributions = async (req, res) => {
   try {
     const [headers] = await db.query(`
       SELECT
+        d.distribution_id,
+        d.customer_id,
+        c.customer_name,
+        d.distribution_date,
+        d.book_invoice_no,
+        d.remarks,
 
-      d.distribution_id,
-      d.customer_id,
-      c.customer_name,
-      d.distribution_date,
-      d.book_invoice_no,
-      d.remarks,
-
-      i.invoice_number,
-      i.invoice_id,
-      i.grand_total
+        i.invoice_number,
+        i.invoice_id,
+        i.grand_total
 
       FROM distribution d
 
       INNER JOIN customer c
-      ON d.customer_id = c.customer_id
+        ON d.customer_id = c.customer_id
 
       LEFT JOIN invoice i
-      ON d.distribution_id = i.distribution_id
-      AND i.is_active = 1
+        ON d.distribution_id = i.distribution_id
+        AND i.is_active = 1
 
       WHERE d.is_active = 1
 
@@ -37,39 +36,44 @@ const getDistributions = async (req, res) => {
     `);
 
     const [items] = await db.query(`
-  SELECT
-    di.distribution_id,
-    di.product_id,
-    di.customer_id,
+      SELECT
+        di.distribution_id,
+        di.product_id,
+        di.customer_id,
+        di.filling_id,
 
-    p.product_name,
-    p.size,
+        p.product_name,
+        p.size,
 
-    CASE
-      WHEN di.customer_id IS NULL
-        THEN 'COMPANY'
-      ELSE 'CUSTOMER'
-    END AS owner_type,
+        CASE
+          WHEN di.filling_id IS NOT NULL
+            THEN 'FILLING'
+          WHEN di.customer_id IS NULL
+            THEN 'COMPANY'
+          ELSE 'CUSTOMER'
+        END AS owner_type,
 
-    CASE
-      WHEN di.customer_id IS NULL
-        THEN 'Company'
-      ELSE c.customer_name
-    END AS owner_name,
+        CASE
+          WHEN di.filling_id IS NOT NULL
+            THEN 'Filling'
+          WHEN di.customer_id IS NULL
+            THEN 'Company'
+          ELSE c.customer_name
+        END AS owner_name,
 
-    di.quantity,
-    di.unit_price
+        di.quantity,
+        di.unit_price
 
-  FROM distribution_items di
+      FROM distribution_items di
 
-  INNER JOIN products p
-    ON di.product_id = p.product_id
+      INNER JOIN products p
+        ON di.product_id = p.product_id
 
-  LEFT JOIN customer c
-    ON di.customer_id = c.customer_id
+      LEFT JOIN customer c
+        ON di.customer_id = c.customer_id
 
-  WHERE di.is_active = 1
-`);
+      WHERE di.is_active = 1
+    `);
 
     const result = headers.map((h) => {
       const relatedItems = items.filter(
@@ -83,16 +87,14 @@ const getDistributions = async (req, res) => {
 
       return {
         ...h,
-
         items: relatedItems,
-
         total,
       };
     });
 
     res.json(result);
   } catch (err) {
-    console.log(err);
+    console.log("Get Distributions Error:", err);
 
     res.status(500).json({
       message: err.message,
@@ -100,12 +102,12 @@ const getDistributions = async (req, res) => {
   }
 };
 
-// =========================
+// =====================================================
 // CREATE DISTRIBUTION
 // + STOCK REDUCE
 // + INVOICE
 // + PAYMENT
-// =========================
+// =====================================================
 
 const createDistribution = async (req, res) => {
   const connection = await db.getConnection();
@@ -113,156 +115,253 @@ const createDistribution = async (req, res) => {
   try {
     await connection.beginTransaction();
 
-    const {
-      customer_id,
+    const { customer_id, distribution_date, book_invoice_no, remarks, items } =
+      req.body;
 
-      distribution_date,
+    // =================================================
+    // VALIDATE ITEMS
+    // =================================================
 
-      book_invoice_no,
+    if (!Array.isArray(items) || items.length === 0) {
+      throw new Error("At least one distribution item is required");
+    }
 
-      remarks,
-
-      items,
-    } = req.body;
-
-    // CREATE HEADER
+    // =================================================
+    // CREATE DISTRIBUTION HEADER
+    // =================================================
 
     const [result] = await connection.query(
       `
-INSERT INTO distribution
-
-(
-customer_id,
-distribution_date,
-book_invoice_no,
-remarks,
-is_active
-)
-
-VALUES(?,?,?,?,1)
-
-`,
-
+      INSERT INTO distribution
+      (
+        customer_id,
+        distribution_date,
+        book_invoice_no,
+        remarks,
+        is_active
+      )
+      VALUES (?, ?, ?, ?, 1)
+      `,
       [customer_id, distribution_date, book_invoice_no, remarks],
     );
 
     const distribution_id = result.insertId;
 
+    // =================================================
     // INSERT ITEMS + REDUCE STOCK
+    // =================================================
 
     for (const item of items) {
-      // CHECK STOCK
+      const productId = Number(item.product_id);
+      const quantity = Number(item.quantity);
+      const unitPrice = Number(item.unit_price);
+
+      // -----------------------------------------------
+      // CUSTOMER ID
+      // -----------------------------------------------
+
+      const itemCustomerId =
+        item.customer_id === null ||
+        item.customer_id === "" ||
+        item.customer_id === undefined
+          ? null
+          : Number(item.customer_id);
+
+      // -----------------------------------------------
+      // FILLING ID
+      // -----------------------------------------------
+
+      const fillingId =
+        item.filling_id === null ||
+        item.filling_id === "" ||
+        item.filling_id === undefined
+          ? null
+          : String(item.filling_id);
+
+      // -----------------------------------------------
+      // BASIC VALIDATION
+      // -----------------------------------------------
+
+      if (!productId) {
+        throw new Error("Product is required");
+      }
+
+      if (!quantity || quantity <= 0) {
+        throw new Error(`Invalid quantity for product ${productId}`);
+      }
+
+      // =================================================
+      // CHECK EXACT STOCK
+      //
+      // COMPANY:
+      //   customer_id = NULL
+      //   filling_id  = NULL
+      //
+      // CUSTOMER:
+      //   customer_id = selected customer
+      //   filling_id  = NULL
+      //
+      // FILLING:
+      //   customer_id = NULL
+      //   filling_id  = F001 / F002
+      // =================================================
 
       const [stock] = await connection.query(
         `
-  SELECT
-    current_balance
-  FROM finished_goods_stock
+        SELECT
+          stock_id,
+          current_balance,
+          customer_id,
+          filling_id
 
-  WHERE product_id = ?
+        FROM finished_goods_stock
 
-  AND (
-    (? IS NULL AND customer_id IS NULL)
-    OR customer_id = ?
-  )
+        WHERE product_id = ?
 
-  FOR UPDATE
-  `,
-        [item.product_id, item.customer_id, item.customer_id],
+        AND (
+          (
+            ? IS NULL
+            AND customer_id IS NULL
+          )
+          OR customer_id = ?
+        )
+
+        AND (
+          (
+            ? IS NULL
+            AND filling_id IS NULL
+          )
+          OR filling_id = ?
+        )
+
+        FOR UPDATE
+        `,
+        [productId, itemCustomerId, itemCustomerId, fillingId, fillingId],
       );
 
       if (stock.length === 0) {
-        throw new Error(`Stock not found for product ${item.product_id}`);
+        throw new Error(
+          `Stock not found for product ${productId}` +
+            (fillingId ? ` and filling ${fillingId}` : ""),
+        );
       }
 
       const available = Number(stock[0].current_balance);
 
-      if (available < Number(item.quantity)) {
+      if (available < quantity) {
         throw new Error(
-          `Insufficient stock.
-Available ${available},
-Requested ${item.quantity}`,
+          `Insufficient stock for product ${productId}` +
+            (fillingId ? ` (${fillingId})` : "") +
+            `. Available: ${available}, Requested: ${quantity}`,
         );
       }
 
+      // =================================================
       // INSERT DISTRIBUTION ITEM
+      // =================================================
 
       await connection.query(
         `
-  INSERT INTO distribution_items
-  (
-    distribution_id,
-    product_id,
-    customer_id,
-    quantity,
-    unit_price,
-    is_active
-  )
-
-  VALUES(?,?,?,?,?,1)
-  `,
+        INSERT INTO distribution_items
+        (
+          distribution_id,
+          product_id,
+          customer_id,
+          filling_id,
+          quantity,
+          unit_price,
+          is_active
+        )
+        VALUES (?, ?, ?, ?, ?, ?, 1)
+        `,
         [
           distribution_id,
-          item.product_id,
-          item.customer_id,
-          item.quantity,
-          item.unit_price,
+          productId,
+          itemCustomerId,
+          fillingId,
+          quantity,
+          unitPrice,
         ],
       );
 
-      // REDUCE STOCK
+      // =================================================
+      // REDUCE EXACT STOCK
+      // =================================================
 
-      await connection.query(
+      const [updateStockResult] = await connection.query(
         `
-  UPDATE finished_goods_stock
+        UPDATE finished_goods_stock
 
-  SET current_balance =
-    current_balance - ?
+        SET current_balance =
+          current_balance - ?
 
-  WHERE product_id = ?
+        WHERE product_id = ?
 
-  AND (
-    (? IS NULL AND customer_id IS NULL)
-    OR customer_id = ?
-  )
-  `,
-        [item.quantity, item.product_id, item.customer_id, item.customer_id],
+        AND (
+          (
+            ? IS NULL
+            AND customer_id IS NULL
+          )
+          OR customer_id = ?
+        )
+
+        AND (
+          (
+            ? IS NULL
+            AND filling_id IS NULL
+          )
+          OR filling_id = ?
+        )
+        `,
+        [
+          quantity,
+          productId,
+          itemCustomerId,
+          itemCustomerId,
+          fillingId,
+          fillingId,
+        ],
       );
+
+      if (updateStockResult.affectedRows === 0) {
+        throw new Error(`Failed to reduce stock for product ${productId}`);
+      }
     }
 
+    // =================================================
     // CREATE INVOICE
+    // =================================================
 
     const invoice = await createInvoice(distribution_id, connection);
 
+    // =================================================
     // CREATE PAYMENT
+    // =================================================
 
     await connection.query(
       `
-INSERT INTO payments
-
-(
-distribution_id,
-payment_status,
-payment_method,
-is_active
-)
-
-VALUES(?,?,?,1)
-
-`,
-
+      INSERT INTO payments
+      (
+        distribution_id,
+        payment_status,
+        payment_method,
+        is_active
+      )
+      VALUES (?, ?, ?, 1)
+      `,
       [distribution_id, "PENDING", "CASH"],
     );
+
+    // =================================================
+    // COMMIT
+    // =================================================
 
     await connection.commit();
 
     res.json({
       success: true,
-
       message: "Distribution created successfully",
-
       distribution_id,
-
       invoice,
     });
   } catch (err) {
@@ -272,13 +371,16 @@ VALUES(?,?,?,1)
 
     res.status(500).json({
       success: false,
-
       message: err.message,
     });
   } finally {
     connection.release();
   }
 };
+
+// =====================================================
+// GET FINISHED GOODS STOCK
+// =====================================================
 
 const getFinishedGoodsStock = async (req, res) => {
   try {
@@ -288,17 +390,22 @@ const getFinishedGoodsStock = async (req, res) => {
         fgs.product_id,
         fgs.current_balance,
         fgs.customer_id,
+        fgs.filling_id,
 
         p.product_name,
         p.size,
 
         CASE
+          WHEN fgs.filling_id IS NOT NULL
+            THEN 'FILLING'
           WHEN fgs.customer_id IS NULL
             THEN 'COMPANY'
           ELSE 'CUSTOMER'
         END AS owner_type,
 
         CASE
+          WHEN fgs.filling_id IS NOT NULL
+            THEN 'Filling'
           WHEN fgs.customer_id IS NULL
             THEN 'Company'
           ELSE c.customer_name
@@ -314,12 +421,15 @@ const getFinishedGoodsStock = async (req, res) => {
 
       WHERE fgs.current_balance > 0
 
-      ORDER BY p.product_name, p.size
+      ORDER BY
+        fgs.filling_id,
+        p.product_name,
+        p.size
     `);
 
     res.json(rows);
   } catch (err) {
-    console.log(err);
+    console.log("Get Finished Goods Stock Error:", err);
 
     res.status(500).json({
       message: err.message,
@@ -327,9 +437,9 @@ const getFinishedGoodsStock = async (req, res) => {
   }
 };
 
-// =========================
-// EXPORT MONTHLY
-// =========================
+// =====================================================
+// EXPORT MONTHLY DISTRIBUTION
+// =====================================================
 
 const exportMonthlyDistribution = async (req, res) => {
   try {
@@ -337,83 +447,61 @@ const exportMonthlyDistribution = async (req, res) => {
 
     const [rows] = await db.query(
       `
+      SELECT
+        d.distribution_id,
+        d.distribution_date,
+        d.book_invoice_no,
+        d.remarks,
 
-SELECT
+        c.customer_name,
 
-d.distribution_id,
+        p.product_name,
+        p.size,
 
-d.distribution_date,
+        di.filling_id,
 
-d.book_invoice_no,
+        CASE
+          WHEN di.filling_id IS NOT NULL
+            THEN 'FILLING'
+          WHEN di.customer_id IS NULL
+            THEN 'COMPANY'
+          ELSE 'CUSTOMER'
+        END AS owner_type,
 
-d.remarks,
+        di.quantity,
+        di.unit_price,
 
+        (
+          di.quantity * di.unit_price
+        ) AS total_price,
 
-c.customer_name,
+        i.invoice_number
 
+      FROM distribution d
 
-p.product_name,
+      LEFT JOIN customer c
+        ON d.customer_id = c.customer_id
 
-p.size,
+      LEFT JOIN distribution_items di
+        ON d.distribution_id = di.distribution_id
+        AND di.is_active = 1
 
+      LEFT JOIN products p
+        ON di.product_id = p.product_id
 
-di.quantity,
+      LEFT JOIN invoice i
+        ON d.distribution_id = i.distribution_id
+        AND i.is_active = 1
 
-di.unit_price,
+      WHERE d.is_active = 1
 
+      AND DATE_FORMAT(
+        d.distribution_date,
+        '%Y-%m'
+      ) = ?
 
-(di.quantity * di.unit_price)
-AS total_price,
-
-
-i.invoice_number
-
-
-
-FROM distribution d
-
-
-LEFT JOIN customer c
-
-ON d.customer_id=c.customer_id
-
-
-
-LEFT JOIN distribution_items di
-
-ON d.distribution_id=di.distribution_id
-
-AND di.is_active=1
-
-
-
-LEFT JOIN products p
-
-ON di.product_id=p.product_id
-
-
-
-LEFT JOIN invoice i
-
-ON d.distribution_id=i.distribution_id
-
-AND i.is_active=1
-
-
-
-WHERE d.is_active=1
-
-AND DATE_FORMAT(
-d.distribution_date,
-'%Y-%m'
-)=?
-
-
-ORDER BY d.distribution_id DESC
-
-
-`,
-
+      ORDER BY d.distribution_id DESC
+      `,
       [month],
     );
 
@@ -453,6 +541,18 @@ ORDER BY d.distribution_id DESC
       },
 
       {
+        header: "Owner",
+        key: "owner_type",
+        width: 15,
+      },
+
+      {
+        header: "Filling ID",
+        key: "filling_id",
+        width: 15,
+      },
+
+      {
         header: "Quantity",
         key: "quantity",
         width: 15,
@@ -475,6 +575,7 @@ ORDER BY d.distribution_id DESC
         key: "invoice_number",
         width: 20,
       },
+
       {
         header: "Book Invoice No",
         key: "book_invoice_no",
@@ -492,13 +593,11 @@ ORDER BY d.distribution_id DESC
 
     res.setHeader(
       "Content-Type",
-
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     );
 
     res.setHeader(
       "Content-Disposition",
-
       `attachment; filename=Distribution_${month}.xlsx`,
     );
 
@@ -506,16 +605,18 @@ ORDER BY d.distribution_id DESC
 
     res.end();
   } catch (err) {
+    console.log("Export Distribution Error:", err);
+
     res.status(500).json({
       message: err.message,
     });
   }
 };
 
-// =========================
+// =====================================================
 // DELETE DISTRIBUTION
-// RESTORE STOCK
-// =========================
+// RESTORE EXACT STOCK
+// =====================================================
 
 const deleteDistribution = async (req, res) => {
   const connection = await db.getConnection();
@@ -525,123 +626,158 @@ const deleteDistribution = async (req, res) => {
 
     await connection.beginTransaction();
 
-    // GET ITEMS
+    // =================================================
+    // GET OLD ITEMS
+    // =================================================
 
     const [items] = await connection.query(
       `
-  SELECT
-    product_id,
-    customer_id,
-    quantity
+      SELECT
+        product_id,
+        customer_id,
+        filling_id,
+        quantity
 
-  FROM distribution_items
+      FROM distribution_items
 
-  WHERE distribution_id = ?
+      WHERE distribution_id = ?
 
-  AND is_active = 1
-  `,
+      AND is_active = 1
+      `,
       [id],
     );
 
-    // RESTORE STOCK
+    // =================================================
+    // RESTORE EXACT STOCK
+    // =================================================
 
     for (const item of items) {
-      await connection.query(
+      const itemCustomerId =
+        item.customer_id == null ? null : Number(item.customer_id);
+
+      const fillingId =
+        item.filling_id == null ? null : String(item.filling_id);
+
+      const [restoreResult] = await connection.query(
         `
-    UPDATE finished_goods_stock
+          UPDATE finished_goods_stock
 
-    SET current_balance =
-      current_balance + ?
+          SET current_balance =
+            current_balance + ?
 
-    WHERE product_id = ?
+          WHERE product_id = ?
 
-    AND (
-      (? IS NULL AND customer_id IS NULL)
-      OR customer_id = ?
-    )
-    `,
-        [item.quantity, item.product_id, item.customer_id, item.customer_id],
+          AND (
+            (
+              ? IS NULL
+              AND customer_id IS NULL
+            )
+            OR customer_id = ?
+          )
+
+          AND (
+            (
+              ? IS NULL
+              AND filling_id IS NULL
+            )
+            OR filling_id = ?
+          )
+          `,
+        [
+          Number(item.quantity),
+          Number(item.product_id),
+          itemCustomerId,
+          itemCustomerId,
+          fillingId,
+          fillingId,
+        ],
       );
+
+      if (restoreResult.affectedRows === 0) {
+        throw new Error(
+          `Unable to restore stock for product ${item.product_id}` +
+            (fillingId ? ` (${fillingId})` : ""),
+        );
+      }
     }
 
-    // DISABLE ITEMS
+    // =================================================
+    // DISABLE DISTRIBUTION ITEMS
+    // =================================================
 
     await connection.query(
       `
-UPDATE distribution_items
+      UPDATE distribution_items
 
-SET is_active=0
+      SET is_active = 0
 
-WHERE distribution_id=?
-
-`,
-
+      WHERE distribution_id = ?
+      `,
       [id],
     );
 
+    // =================================================
     // DISABLE INVOICE ITEMS
+    // =================================================
 
     await connection.query(
       `
-UPDATE invoice_items
+      UPDATE invoice_items
 
-SET is_active=0
+      SET is_active = 0
 
-WHERE invoice_id IN
-
-(
-SELECT invoice_id
-FROM invoice
-WHERE distribution_id=?
-)
-
-`,
-
+      WHERE invoice_id IN
+      (
+        SELECT invoice_id
+        FROM invoice
+        WHERE distribution_id = ?
+      )
+      `,
       [id],
     );
 
+    // =================================================
     // DISABLE INVOICE
+    // =================================================
 
     await connection.query(
       `
-UPDATE invoice
+      UPDATE invoice
 
-SET is_active=0
+      SET is_active = 0
 
-WHERE distribution_id=?
-
-`,
-
+      WHERE distribution_id = ?
+      `,
       [id],
     );
 
+    // =================================================
     // DISABLE PAYMENT
+    // =================================================
 
     await connection.query(
       `
-UPDATE payments
+      UPDATE payments
 
-SET is_active=0
+      SET is_active = 0
 
-WHERE distribution_id=?
-
-`,
-
+      WHERE distribution_id = ?
+      `,
       [id],
     );
 
+    // =================================================
     // DISABLE DISTRIBUTION
+    // =================================================
 
     await connection.query(
       `
-UPDATE distribution
+      UPDATE distribution
 
-SET is_active=0
+      SET is_active = 0
 
-WHERE distribution_id=?
-
-`,
-
+      WHERE distribution_id = ?
+      `,
       [id],
     );
 
@@ -649,17 +785,15 @@ WHERE distribution_id=?
 
     res.json({
       success: true,
-
       message: "Distribution deleted and stock restored",
     });
   } catch (err) {
     await connection.rollback();
 
-    console.log(err);
+    console.log("Delete Distribution Error:", err);
 
     res.status(500).json({
       success: false,
-
       message: err.message,
     });
   } finally {
@@ -667,17 +801,11 @@ WHERE distribution_id=?
   }
 };
 
-// =========================
-// UPDATE DISTRIBUTION
-// REVERSE OLD STOCK
-// APPLY NEW STOCK
-// =========================
-
-// =========================
+// =====================================================
 // UPDATE DISTRIBUTION
 // RESTORE OLD STOCK
 // APPLY NEW STOCK
-// =========================
+// =====================================================
 
 const updateDistribution = async (req, res) => {
   const connection = await db.getConnection();
@@ -690,89 +818,130 @@ const updateDistribution = async (req, res) => {
     const { customer_id, distribution_date, book_invoice_no, remarks, items } =
       req.body;
 
-    // =====================================================
-    // 1. GET OLD DISTRIBUTION ITEMS
-    // =====================================================
+    // =================================================
+    // VALIDATE ITEMS
+    // =================================================
+
+    if (!Array.isArray(items) || items.length === 0) {
+      throw new Error("At least one distribution item is required");
+    }
+
+    // =================================================
+    // 1. GET OLD ITEMS
+    // =================================================
 
     const [oldItems] = await connection.query(
       `
-      SELECT
-        product_id,
-        customer_id,
-        quantity
-      FROM distribution_items
-      WHERE distribution_id = ?
+        SELECT
+          product_id,
+          customer_id,
+          filling_id,
+          quantity
+
+        FROM distribution_items
+
+        WHERE distribution_id = ?
+
         AND is_active = 1
-      `,
+        `,
       [id],
     );
 
-    // =====================================================
+    // =================================================
     // 2. RESTORE OLD STOCK
-    // =====================================================
+    // =================================================
 
     for (const item of oldItems) {
+      const oldCustomerId =
+        item.customer_id == null ? null : Number(item.customer_id);
+
+      const oldFillingId =
+        item.filling_id == null ? null : String(item.filling_id);
+
       const [restoreResult] = await connection.query(
         `
-        UPDATE finished_goods_stock
-        SET current_balance = current_balance + ?
-        WHERE product_id = ?
+          UPDATE finished_goods_stock
+
+          SET current_balance =
+            current_balance + ?
+
+          WHERE product_id = ?
+
           AND (
-            (? IS NULL AND customer_id IS NULL)
+            (
+              ? IS NULL
+              AND customer_id IS NULL
+            )
             OR customer_id = ?
           )
-        `,
+
+          AND (
+            (
+              ? IS NULL
+              AND filling_id IS NULL
+            )
+            OR filling_id = ?
+          )
+          `,
         [
           Number(item.quantity),
           Number(item.product_id),
-          item.customer_id,
-          item.customer_id,
+          oldCustomerId,
+          oldCustomerId,
+          oldFillingId,
+          oldFillingId,
         ],
       );
 
       if (restoreResult.affectedRows === 0) {
         throw new Error(
-          `Unable to restore stock for product ${item.product_id}`,
+          `Unable to restore old stock for product ${item.product_id}` +
+            (oldFillingId ? ` (${oldFillingId})` : ""),
         );
       }
     }
 
-    // =====================================================
-    // 3. DISABLE OLD DISTRIBUTION ITEMS
-    // =====================================================
+    // =================================================
+    // 3. DISABLE OLD ITEMS
+    // =================================================
 
     await connection.query(
       `
       UPDATE distribution_items
+
       SET is_active = 0
+
       WHERE distribution_id = ?
       `,
       [id],
     );
 
-    // =====================================================
-    // 4. UPDATE DISTRIBUTION HEADER
-    // =====================================================
+    // =================================================
+    // 4. UPDATE HEADER
+    // =================================================
 
     await connection.query(
       `
       UPDATE distribution
+
       SET
         customer_id = ?,
         distribution_date = ?,
         book_invoice_no = ?,
         remarks = ?
+
       WHERE distribution_id = ?
       `,
       [customer_id, distribution_date, book_invoice_no, remarks, id],
     );
 
-    // =====================================================
+    // =================================================
     // 5. INSERT NEW ITEMS + REDUCE STOCK
-    // =====================================================
+    // =================================================
 
     for (const item of items) {
       const productId = Number(item.product_id);
+
       const itemCustomerId =
         item.customer_id === null ||
         item.customer_id === "" ||
@@ -780,49 +949,78 @@ const updateDistribution = async (req, res) => {
           ? null
           : Number(item.customer_id);
 
+      const fillingId =
+        item.filling_id === null ||
+        item.filling_id === "" ||
+        item.filling_id === undefined
+          ? null
+          : String(item.filling_id);
+
       const quantity = Number(item.quantity);
+
       const unitPrice = Number(item.unit_price);
 
-      // ---------------------------------------------------
-      // CHECK CORRECT STOCK
-      // ---------------------------------------------------
+      // =================================================
+      // CHECK STOCK
+      // =================================================
 
       const [stock] = await connection.query(
         `
-        SELECT
-          stock_id,
-          current_balance,
-          customer_id
-        FROM finished_goods_stock
-        WHERE product_id = ?
+          SELECT
+            stock_id,
+            current_balance,
+            customer_id,
+            filling_id
+
+          FROM finished_goods_stock
+
+          WHERE product_id = ?
+
           AND (
-            (? IS NULL AND customer_id IS NULL)
+            (
+              ? IS NULL
+              AND customer_id IS NULL
+            )
             OR customer_id = ?
           )
-        FOR UPDATE
-        `,
-        [productId, itemCustomerId, itemCustomerId],
+
+          AND (
+            (
+              ? IS NULL
+              AND filling_id IS NULL
+            )
+            OR filling_id = ?
+          )
+
+          FOR UPDATE
+          `,
+        [productId, itemCustomerId, itemCustomerId, fillingId, fillingId],
       );
 
       if (stock.length === 0) {
-        throw new Error(`Stock not found for product ${productId}`);
+        throw new Error(
+          `Stock not found for product ${productId}` +
+            (fillingId ? ` and filling ${fillingId}` : ""),
+        );
       }
 
       const availableQty = Number(stock[0].current_balance);
 
-      // ---------------------------------------------------
-      // CHECK AVAILABLE STOCK
-      // ---------------------------------------------------
+      // =================================================
+      // CHECK AVAILABLE
+      // =================================================
 
       if (availableQty < quantity) {
         throw new Error(
-          `Insufficient stock for product ${productId}. Available: ${availableQty}, Requested: ${quantity}`,
+          `Insufficient stock for product ${productId}` +
+            (fillingId ? ` (${fillingId})` : "") +
+            `. Available: ${availableQty}, Requested: ${quantity}`,
         );
       }
 
-      // ---------------------------------------------------
-      // INSERT NEW DISTRIBUTION ITEM
-      // ---------------------------------------------------
+      // =================================================
+      // INSERT NEW ITEM
+      // =================================================
 
       await connection.query(
         `
@@ -831,40 +1029,67 @@ const updateDistribution = async (req, res) => {
           distribution_id,
           product_id,
           customer_id,
+          filling_id,
           quantity,
           unit_price,
           is_active
         )
-        VALUES (?, ?, ?, ?, ?, 1)
+
+        VALUES (?, ?, ?, ?, ?, ?, 1)
         `,
-        [id, productId, itemCustomerId, quantity, unitPrice],
+        [id, productId, itemCustomerId, fillingId, quantity, unitPrice],
       );
 
-      // ---------------------------------------------------
-      // REDUCE CORRECT STOCK
-      // ---------------------------------------------------
+      // =================================================
+      // REDUCE STOCK
+      // =================================================
 
       const [updateStockResult] = await connection.query(
         `
-        UPDATE finished_goods_stock
-        SET current_balance = current_balance - ?
-        WHERE product_id = ?
+          UPDATE finished_goods_stock
+
+          SET current_balance =
+            current_balance - ?
+
+          WHERE product_id = ?
+
           AND (
-            (? IS NULL AND customer_id IS NULL)
+            (
+              ? IS NULL
+              AND customer_id IS NULL
+            )
             OR customer_id = ?
           )
-        `,
-        [quantity, productId, itemCustomerId, itemCustomerId],
+
+          AND (
+            (
+              ? IS NULL
+              AND filling_id IS NULL
+            )
+            OR filling_id = ?
+          )
+          `,
+        [
+          quantity,
+          productId,
+          itemCustomerId,
+          itemCustomerId,
+          fillingId,
+          fillingId,
+        ],
       );
 
       if (updateStockResult.affectedRows === 0) {
-        throw new Error(`Failed to reduce stock for product ${productId}`);
+        throw new Error(
+          `Failed to reduce stock for product ${productId}` +
+            (fillingId ? ` (${fillingId})` : ""),
+        );
       }
     }
 
-    // =====================================================
-    // 6. COMMIT
-    // =====================================================
+    // =================================================
+    // COMMIT
+    // =================================================
 
     await connection.commit();
 
@@ -873,10 +1098,6 @@ const updateDistribution = async (req, res) => {
       message: "Distribution updated successfully",
     });
   } catch (err) {
-    // =====================================================
-    // ROLLBACK
-    // =====================================================
-
     await connection.rollback();
 
     console.log("Update Distribution Error:", err);
@@ -890,15 +1111,15 @@ const updateDistribution = async (req, res) => {
   }
 };
 
+// =====================================================
+// MODULE EXPORTS
+// =====================================================
+
 module.exports = {
   getDistributions,
-
   createDistribution,
-
   deleteDistribution,
-
   exportMonthlyDistribution,
   updateDistribution,
-
   getFinishedGoodsStock,
 };
