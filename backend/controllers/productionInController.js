@@ -380,7 +380,7 @@ const createProductionIn = async (req, res) => {
       await connection.query(
         `
         UPDATE filling
-        SET status = 'COMPLETED'
+        SET status = 'IN_PROGRESS'
         WHERE filling_id = ?
         `,
         [filling_id],
