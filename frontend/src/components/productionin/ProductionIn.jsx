@@ -25,6 +25,8 @@ export default function ProductionIn() {
   const [selectedMonth, setSelectedMonth] = useState(
     new Date().toISOString().slice(0, 7),
   );
+  // ADD THIS
+  const [searchTerm, setSearchTerm] = useState("");
 
   const [currentPage, setCurrentPage] = useState(1);
 
@@ -70,9 +72,40 @@ export default function ProductionIn() {
     setIsViewOpen(true);
   };
 
-  const totalPages = Math.ceil(productions.length / rowsPerPage);
+  // FILTER PRODUCTIONS
+  const filteredProductions = productions.filter((p) => {
+    const search = searchTerm.toLowerCase().trim();
 
-  const currentProductions = productions.slice(
+    if (!search) return true;
+
+    return (
+      String(p.prod_in_id || "")
+        .toLowerCase()
+        .includes(search) ||
+      String(p.in_date || "")
+        .toLowerCase()
+        .includes(search) ||
+      String(p.size || "")
+        .toLowerCase()
+        .includes(search) ||
+      String(p.shift_name || "")
+        .toLowerCase()
+        .includes(search) ||
+      String(p.operator_name || "")
+        .toLowerCase()
+        .includes(search)
+    );
+  });
+
+  // RESET PAGE WHEN SEARCH CHANGES
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm]);
+
+  // PAGINATION
+  const totalPages = Math.ceil(filteredProductions.length / rowsPerPage);
+
+  const currentProductions = filteredProductions.slice(
     (currentPage - 1) * rowsPerPage,
     currentPage * rowsPerPage,
   );
@@ -116,6 +149,17 @@ export default function ProductionIn() {
             + Add Production
           </button>
         </div>
+      </div>
+
+      {/* SEARCH */}
+      <div className="mb-5">
+        <input
+          type="text"
+          placeholder="Search ID, date, size, shift or operator..."
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          className="w-full max-w-md rounded-lg border border-gray-300 px-4 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+        />
       </div>
 
       <ProductionTable

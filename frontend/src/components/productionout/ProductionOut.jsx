@@ -24,6 +24,8 @@ export default function ProductionOut() {
     new Date().toISOString().slice(0, 7),
   );
 
+  const [searchTerm, setSearchTerm] = useState("");
+
   const [currentPage, setCurrentPage] = useState(1);
 
   const rowsPerPage = 10;
@@ -61,9 +63,40 @@ export default function ProductionOut() {
     }
   };
 
-  const totalPages = Math.ceil(records.length / rowsPerPage);
+  // SEARCH FILTER
+  const filteredRecords = records.filter((r) => {
+    const search = searchTerm.toLowerCase().trim();
 
-  const currentRecords = records.slice(
+    if (!search) return true;
+
+    const dateTime = new Date(r.created_at).toLocaleString("en-GB", {
+      timeZone: "Asia/Colombo",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: true,
+    });
+
+    return (
+      dateTime.toLowerCase().includes(search) ||
+      String(r.prod_in_id || "")
+        .toLowerCase()
+        .includes(search)
+    );
+  });
+
+  // RESET PAGE WHEN SEARCH CHANGES
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm]);
+
+  // PAGINATION
+  const totalPages = Math.ceil(filteredRecords.length / rowsPerPage);
+
+  const currentRecords = filteredRecords.slice(
     (currentPage - 1) * rowsPerPage,
     currentPage * rowsPerPage,
   );
@@ -98,6 +131,17 @@ export default function ProductionOut() {
             + Add Production Out
           </button>
         </div>
+      </div>
+
+      {/* SEARCH */}
+      <div className="mb-5">
+        <input
+          type="text"
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          placeholder="Search Date & Time or IN ID..."
+          className="w-full max-w-md rounded-lg border border-gray-300 px-4 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+        />
       </div>
 
       <ProductionOutTable

@@ -41,7 +41,15 @@ export default function FillingForm({
 
         setCustomers(Array.isArray(customerRes.data) ? customerRes.data : []);
 
-        setProducts(Array.isArray(productRes.data) ? productRes.data : []);
+        setProducts(
+          Array.isArray(productRes.data)
+            ? productRes.data.filter(
+                (product) =>
+                  Number(product.status) === 1 &&
+                  String(product.size).trim().toLowerCase() === "19l",
+              )
+            : [],
+        );
       } catch (error) {
         console.error("Load filling form data error:", error);
 
