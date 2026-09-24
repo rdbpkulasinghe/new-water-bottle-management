@@ -329,7 +329,9 @@ export default function ProductionForm({ setIsOpen, refresh }) {
       newErrors.operator_id = "Operator is required";
     }
 
+    // =========================
     // NORMAL
+    // =========================
     if (formData.production_type === "NORMAL") {
       if (!formData.product_id) {
         newErrors.product_id = "Product is required";
@@ -340,27 +342,75 @@ export default function ProductionForm({ setIsOpen, refresh }) {
       }
     }
 
+    // =========================
     // FILLING
+    // =========================
     if (formData.production_type === "FILLING") {
       if (!selectedFilling) {
         newErrors.filling_id = "Filling record is required";
       }
     }
 
-    // MATERIALS
+    // =========================
+    // MATERIAL VALIDATION
+    // =========================
+
+    // =========================
+    // MATERIAL VALIDATION
+    // =========================
+
     items.forEach((item, index) => {
-      if (!item.material_name_id) {
-        newErrors[`material_${index}`] = "Material is required";
+      const hasMaterial = Boolean(item.material_name_id);
+      const hasQuantity =
+        item.quantity !== "" &&
+        item.quantity !== null &&
+        item.quantity !== undefined;
+
+      // =========================
+      // NORMAL
+      // =========================
+      if (formData.production_type === "NORMAL") {
+        // Material is REQUIRED
+        if (!hasMaterial) {
+          newErrors[`material_${index}`] = "Material is required";
+        }
+
+        // Quantity is REQUIRED
+        if (!hasQuantity) {
+          newErrors[`quantity_${index}`] = "Quantity is required";
+        } else if (Number(item.quantity) <= 0) {
+          newErrors[`quantity_${index}`] = "Quantity must be greater than 0";
+        }
       }
 
-      if (!item.quantity || Number(item.quantity) <= 0) {
-        newErrors[`quantity_${index}`] = "Quantity must be greater than 0";
+      // =========================
+      // FILLING
+      // =========================
+      if (formData.production_type === "FILLING") {
+        // Completely empty row is allowed
+        if (!hasMaterial && !hasQuantity) {
+          return;
+        }
+
+        // Quantity entered without material
+        if (!hasMaterial && hasQuantity) {
+          newErrors[`material_${index}`] = "Material is required";
+        }
+
+        // Material selected without quantity
+        if (hasMaterial && !hasQuantity) {
+          newErrors[`quantity_${index}`] = "Quantity is required";
+        }
+
+        // Material + invalid quantity
+        if (hasMaterial && hasQuantity && Number(item.quantity) <= 0) {
+          newErrors[`quantity_${index}`] = "Quantity must be greater than 0";
+        }
       }
     });
 
     return newErrors;
   };
-
   // =========================
   // SUBMIT
   // =========================
@@ -382,6 +432,15 @@ export default function ProductionForm({ setIsOpen, refresh }) {
     // =========================
 
     for (const item of items) {
+      // Filling allows completely empty material rows
+      if (
+        formData.production_type === "FILLING" &&
+        !item.material_name_id &&
+        !item.quantity
+      ) {
+        continue;
+      }
+
       const stock = materials.find(
         (m) =>
           m.material_name_id === Number(item.material_name_id) &&
@@ -395,7 +454,6 @@ export default function ProductionForm({ setIsOpen, refresh }) {
           setError(
             `${stock.material_name} only has ${stock.current_balance} ${stock.unit} available`,
           );
-
           return;
         }
       }
@@ -420,13 +478,13 @@ export default function ProductionForm({ setIsOpen, refresh }) {
             ? selectedFilling?.filling_id || null
             : null,
 
-        items: items.map((i) => ({
-          material_name_id: Number(i.material_name_id),
-
-          customer_id: i.customer_id ? Number(i.customer_id) : null,
-
-          quantity: Number(i.quantity),
-        })),
+        items: items
+          .filter((i) => i.material_name_id)
+          .map((i) => ({
+            material_name_id: Number(i.material_name_id),
+            customer_id: i.customer_id ? Number(i.customer_id) : null,
+            quantity: Number(i.quantity),
+          })),
       });
 
       alert("Production Saved");

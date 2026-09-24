@@ -168,13 +168,32 @@ const createProductionIn = async (req, res) => {
       });
     }
 
-    if (!Array.isArray(items) || items.length === 0) {
-      await connection.rollback();
+    // =========================
+    // MATERIAL VALIDATION
+    // =========================
 
-      return res.status(400).json({
-        success: false,
-        message: "At least one material is required",
-      });
+    // NORMAL production requires at least one material
+    if (production_type === "NORMAL") {
+      if (!Array.isArray(items) || items.length === 0) {
+        await connection.rollback();
+
+        return res.status(400).json({
+          success: false,
+          message: "At least one material is required",
+        });
+      }
+    }
+
+    // FILLING production can have zero materials
+    if (production_type === "FILLING") {
+      if (!Array.isArray(items)) {
+        await connection.rollback();
+
+        return res.status(400).json({
+          success: false,
+          message: "Invalid materials data",
+        });
+      }
     }
 
     // =========================
