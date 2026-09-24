@@ -1,10 +1,4 @@
-<<<<<<< HEAD
 import api from "./axios";
-=======
-import axios from "axios";
-
-const API_URL = "http://localhost:5001/api/filling";
->>>>>>> 74176b9aeb50fd2c86e083d18e4fb938e84d2924
 
 // GET ALL
 export const getFillings = async () => {

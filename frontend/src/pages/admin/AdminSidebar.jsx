@@ -32,7 +32,11 @@ export default function AdminSidebar({ open, setOpen }) {
       path: "/admin/finished-goods",
       icon: Warehouse,
     },
-
+    {
+      name: "Filling",
+      path: "/admin/filling",
+      icon: Warehouse,
+    },
     {
       name: "Production In",
       path: "/admin/production_in",
