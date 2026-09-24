@@ -60,14 +60,18 @@ export default function FillingTable({
 
         <tbody>
           {fillings.map((filling, index) => {
-            const status = String(filling.status || "PENDING").toUpperCase();
+            const status = String(
+              filling.status || "PENDING"
+            ).toUpperCase();
 
             return (
               <tr
                 key={filling.filling_id}
                 className="border-t border-gray-200 transition hover:bg-gray-50"
               >
-                <td className="px-4 py-3 text-gray-600">{index + 1}</td>
+                <td className="px-4 py-3 text-gray-600">
+                  {index + 1}
+                </td>
 
                 <td className="px-4 py-3 font-medium text-gray-800">
                   {filling.customer_name || "-"}
@@ -83,14 +87,18 @@ export default function FillingTable({
 
                 <td className="px-4 py-3 text-gray-700">
                   {filling.filling_date
-                    ? new Date(filling.filling_date).toLocaleDateString()
+                    ? new Date(
+                        filling.filling_date
+                      ).toLocaleDateString()
                     : "-"}
                 </td>
 
+                {/* STATUS */}
                 <td className="px-4 py-3 text-center">
                   <StatusBadge status={status} />
                 </td>
 
+                {/* ACTIONS */}
                 <td className="px-4 py-3">
                   <div className="flex justify-center gap-1">
                     {/* VIEW */}
@@ -103,7 +111,7 @@ export default function FillingTable({
                       <Eye size={17} />
                     </button>
 
-                    {/* EDIT + DELETE */}
+                    {/* EDIT + DELETE ONLY FOR PENDING */}
                     {status === "PENDING" && (
                       <>
                         <button
@@ -138,28 +146,38 @@ export default function FillingTable({
 
 // =========================
 // STATUS BADGE
+// Same colors as ProductionTable
 // =========================
 
 function StatusBadge({ status }) {
   const normalizedStatus = String(status || "PENDING").toUpperCase();
 
-  let className = "bg-gray-100 text-gray-700";
+  const statusColor = (status) => {
+    switch (status) {
+      case "PENDING":
+        return "bg-yellow-500";
 
-  if (normalizedStatus === "PENDING") {
-    className = "bg-yellow-100 text-yellow-700";
-  } else if (normalizedStatus === "IN_PROGRESS") {
-    className = "bg-blue-100 text-blue-700";
-  } else if (normalizedStatus === "COMPLETED") {
-    className = "bg-green-100 text-green-700";
-  } else if (normalizedStatus === "CANCELLED") {
-    className = "bg-red-100 text-red-700";
-  }
+      case "IN_PROGRESS":
+        return "bg-blue-500";
+
+      case "COMPLETED":
+        return "bg-green-600";
+
+      case "CANCELLED":
+        return "bg-red-500";
+
+      default:
+        return "bg-gray-400";
+    }
+  };
 
   return (
     <span
-      className={`inline-flex rounded-full px-3 py-1 text-xs font-medium ${className}`}
+      className={`${statusColor(
+        normalizedStatus
+      )} text-white text-xs px-3 py-1 rounded`}
     >
-      {normalizedStatus.replace("_", " ")}
+      {normalizedStatus}
     </span>
   );
 }
