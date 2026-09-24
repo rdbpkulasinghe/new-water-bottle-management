@@ -6,6 +6,8 @@ const updateProductionStatus = async (prod_in_id) => {
     `
     SELECT
       pi.target_quantity,
+      pi.production_type,
+      pi.filling_id,
 
       COALESCE(SUM(
         CASE 
@@ -86,7 +88,25 @@ const updateProductionStatus = async (prod_in_id) => {
     ]
   );
 
+  if (
+  production.production_type === "FILLING" &&
+  production.filling_id
+) {
+  await db.query(
+    `
+    UPDATE filling
+    SET status = ?
+    WHERE filling_id = ?
+    `,
+    [
+      status,
+      production.filling_id
+    ]
+  );
+}
+
 };
+
 
 
 module.exports = updateProductionStatus;
