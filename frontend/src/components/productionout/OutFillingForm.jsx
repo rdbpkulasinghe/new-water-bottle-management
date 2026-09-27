@@ -23,7 +23,7 @@ export default function OutFillingForm({
     label_material_id: "",
     customer_id: "",
     out_quantity: "",
-    label_used_quantity: "",
+    used_label_quantity: "",
     remarks: "",
   });
 
@@ -79,6 +79,8 @@ export default function OutFillingForm({
 
         out_quantity: editingRecord.out_quantity || "",
 
+        used_label_quantity: editingRecord.used_label_quantity ?? "",
+
         remarks: editingRecord.remarks || "",
       });
     } else {
@@ -103,7 +105,7 @@ export default function OutFillingForm({
       label_material_id: "",
       customer_id: "",
       out_quantity: "",
-      label_used_quantity: "",
+      used_label_quantity: "",
       remarks: "",
     });
   };
@@ -371,18 +373,18 @@ export default function OutFillingForm({
     // Label is OPTIONAL for FILLING
     if (Number(formData.product_type) === 1) {
       if (
-        formData.label_used_quantity !== "" &&
-        Number(formData.label_used_quantity) < 0
+        formData.used_label_quantity !== "" &&
+        Number(formData.used_label_quantity) < 0
       ) {
-        newErrors.label_used_quantity =
+        newErrors.used_label_quantity =
           "Used label quantity cannot be negative";
       }
 
       if (
-        formData.label_used_quantity !== "" &&
-        Number(formData.label_used_quantity) > Number(formData.out_quantity)
+        formData.used_label_quantity !== "" &&
+        Number(formData.used_label_quantity) > Number(formData.out_quantity)
       ) {
-        newErrors.label_used_quantity =
+        newErrors.used_label_quantity =
           "Used label quantity cannot be greater than out quantity";
       }
     }
@@ -410,9 +412,9 @@ export default function OutFillingForm({
       customer_id: null,
 
       // If no label quantity entered, send 0
-      label_used_quantity:
+      used_label_quantity:
         Number(formData.product_type) === 1
-          ? Number(formData.label_used_quantity || 0)
+          ? Number(formData.used_label_quantity || 0)
           : 0,
     });
   };
@@ -576,19 +578,19 @@ export default function OutFillingForm({
 
           <input
             type="number"
-            name="label_used_quantity"
-            value={formData.label_used_quantity}
+            name="used_label_quantity"
+            value={formData.used_label_quantity}
             onChange={handleChange}
             min="0"
             max={formData.out_quantity || undefined}
             placeholder="e.g. 10"
             className={`w-full border p-2 rounded ${
-              errors.label_used_quantity ? "border-red-500" : ""
+              errors.used_label_quantity ? "border-red-500" : ""
             }`}
           />
 
-          {errors.label_used_quantity && (
-            <p className="text-red-500 text-sm">{errors.label_used_quantity}</p>
+          {errors.used_label_quantity && (
+            <p className="text-red-500 text-sm">{errors.used_label_quantity}</p>
           )}
 
           <p className="text-gray-500 text-xs mt-1">
