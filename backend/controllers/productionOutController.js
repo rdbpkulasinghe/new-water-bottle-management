@@ -186,16 +186,6 @@ const createProductionOut = async (req, res) => {
 
     const is19L = is19LBottle(size);
 
-    console.log("19L CHECK:", {
-      size,
-      is19L,
-      product_type,
-      out_quantity,
-      used_label_quantity,
-      label_material_id,
-      customer_id,
-    });
-
     if (is19L && Number(product_type) === 1) {
       const usedQty =
         used_label_quantity === "" ||
@@ -621,7 +611,6 @@ const updateProductionOut = async (req, res) => {
       }
     }
 
-    console.log("newUsedLabelQty:", newUsedLabelQty);
     // ==================================================
     // CHECK QUANTITY
     // ==================================================
@@ -942,16 +931,17 @@ const deleteProductionOut = async (req, res) => {
 
     const { id } = req.params;
 
-    // ==================================================
-    // GET CURRENT RECORD
-    // ==================================================
-
+    // GET CURRENT PRODUCTION OUT RECORD + PRODUCT SIZE
     const [rows] = await connection.query(
       `
-      SELECT *
-      FROM production_out
-      WHERE prod_out_id = ?
-      AND is_active = 1
+      SELECT
+        po.*,
+        p.size
+      FROM production_out po
+      LEFT JOIN products p
+        ON po.product_id = p.product_id
+      WHERE po.prod_out_id = ?
+      AND po.is_active = 1
       `,
       [id],
     );
@@ -962,31 +952,88 @@ const deleteProductionOut = async (req, res) => {
 
     const current = rows[0];
 
-    // ==================================================
-    // REMOVE FG STOCK
-    // ==================================================
+    // ==========================================
+    // RESTORE RAW MATERIAL LABEL STOCK
+    // ==========================================
+    if (Number(current.product_type) === 1 && current.label_material_id) {
+      const is19L = is19LBottle(current.size);
 
+      // 19L -> restore used_label_quantity
+      // Other labels -> restore out_quantity
+      const labelQty = is19L
+        ? Number(current.used_label_quantity || 0)
+        : Number(current.out_quantity || 0);
+
+      console.log("DELETE LABEL STOCK RESTORE:", {
+        product_type: current.product_type,
+        size: current.size,
+        is19L,
+        label_material_id: current.label_material_id,
+        used_label_quantity: current.used_label_quantity,
+        out_quantity: current.out_quantity,
+        restore_quantity: labelQty,
+      });
+
+      if (labelQty > 0) {
+        const [stock] = await connection.query(
+          `
+          SELECT
+            rms.stock_id
+          FROM raw_material_stock rms
+          INNER JOIN raw_material rm
+            ON rms.material_id = rm.material_id
+          WHERE rm.material_name_id = ?
+          AND (
+            (? IS NULL AND rms.customer_id IS NULL)
+            OR rms.customer_id = ?
+          )
+          ORDER BY rms.stock_id ASC
+          LIMIT 1
+          `,
+          [
+            current.label_material_id,
+            current.customer_id || null,
+            current.customer_id || null,
+          ],
+        );
+
+        if (stock.length === 0) {
+          throw new Error("Label raw material stock record not found");
+        }
+
+        // ADD LABELS BACK TO STOCK
+        await connection.query(
+          `
+          UPDATE raw_material_stock
+          SET
+            current_balance = current_balance + ?,
+            total_issue_qty =
+              GREATEST(total_issue_qty - ?, 0)
+          WHERE stock_id = ?
+          `,
+          [labelQty, labelQty, stock[0].stock_id],
+        );
+
+        console.log(`Restored ${labelQty} labels to raw material stock`);
+      }
+    }
+
+    // ==========================================
+    // REMOVE FINISHED GOODS STOCK
+    // ==========================================
     if (Number(current.product_type) === 1) {
       await connection.query(
         `
         UPDATE finished_goods_stock
-
         SET
-          out_quantity =
-            out_quantity - ?,
-
-          current_balance =
-            current_balance - ?
-
+          out_quantity = out_quantity - ?,
+          current_balance = current_balance - ?
         WHERE product_id = ?
-
         AND (
           (? IS NULL AND filling_id IS NULL)
           OR filling_id = ?
         )
-
         AND label_material_id = ?
-
         AND (
           (? IS NULL AND customer_id IS NULL)
           OR customer_id = ?
@@ -996,36 +1043,33 @@ const deleteProductionOut = async (req, res) => {
           current.out_quantity,
           current.out_quantity,
           current.product_id,
+
           current.filling_id || null,
           current.filling_id || null,
+
           current.label_material_id,
+
           current.customer_id || null,
           current.customer_id || null,
         ],
       );
     }
 
-    // ==================================================
-    // SOFT DELETE
-    // ==================================================
-
+    // ==========================================
+    // SOFT DELETE PRODUCTION OUT
+    // ==========================================
     await connection.query(
       `
       UPDATE production_out
-
       SET is_active = 0
-
       WHERE prod_out_id = ?
       `,
       [id],
     );
 
-    // ==================================================
-    // COMMIT
-    // ==================================================
-
     await connection.commit();
 
+    // UPDATE PRODUCTION STATUS
     await updateProductionStatus(current.prod_in_id);
 
     res.json({

@@ -541,7 +541,20 @@ const deleteProductionIn = async (req, res) => {
       `,
       [id],
     );
-
+    // 5.5. RESET FILLING STATUS
+    if (
+      production[0].production_type === "FILLING" &&
+      production[0].filling_id
+    ) {
+      await connection.query(
+        `
+      UPDATE filling
+      SET status = 'PENDING'
+      WHERE filling_id = ?
+    `,
+        [production[0].filling_id],
+      );
+    }
     // 6. SOFT DELETE HEADER
 
     await connection.query(
@@ -765,32 +778,149 @@ const updateProductionIn = async (req, res) => {
 };
 
 const updateProductionStatus = async (req, res) => {
+  console.log("🔥 SYNC updateProductionStatus IS RUNNING");
+
   const { id } = req.params;
   const { status } = req.body;
 
-  const [rows] = await db.query(
-    `SELECT status FROM production_in WHERE prod_in_id = ?`,
-    [id],
-  );
+  const connection = await db.getConnection();
 
-  if (!rows.length) {
-    return res.status(404).json({ message: "Not found" });
-  }
+  try {
+    await connection.beginTransaction();
 
-  const current = rows[0].status;
+    // ==========================================
+    // 1. GET PRODUCTION
+    // ==========================================
 
-  if (!STATUS_FLOW[current]?.includes(status)) {
-    return res.status(400).json({
-      message: `Invalid transition: ${current} → ${status}`,
+    const [rows] = await connection.query(
+      `
+      SELECT
+        status,
+        filling_id,
+        production_type
+      FROM production_in
+      WHERE prod_in_id = ?
+      `,
+      [id],
+    );
+
+    if (!rows.length) {
+      await connection.rollback();
+
+      return res.status(404).json({
+        success: false,
+        message: "Production not found",
+      });
+    }
+
+    const current = rows[0].status;
+    const fillingId = rows[0].filling_id;
+    const productionType = rows[0].production_type;
+
+    // ==========================================
+    // 2. VALIDATE STATUS TRANSITION
+    // ==========================================
+
+    if (!STATUS_FLOW[current]?.includes(status)) {
+      await connection.rollback();
+
+      return res.status(400).json({
+        success: false,
+        message: `Invalid transition: ${current} → ${status}`,
+      });
+    }
+
+    // ==========================================
+    // 3. UPDATE PRODUCTION
+    // ==========================================
+
+    await connection.query(
+      `
+      UPDATE production_in
+      SET status = ?
+      WHERE prod_in_id = ?
+      `,
+      [status, id],
+    );
+
+    // ==========================================
+    // 4. UPDATE RELATED FILLING
+    // ==========================================
+
+    if (productionType === "FILLING" && fillingId) {
+      const [fillingResult] = await connection.query(
+        `
+        UPDATE filling
+        SET status = ?
+        WHERE filling_id = ?
+        `,
+        [status, fillingId],
+      );
+
+      if (fillingResult.affectedRows === 0) {
+        throw new Error(
+          `Filling record ${fillingId} not found for production ${id}`,
+        );
+      }
+    }
+
+    // ==========================================
+    // 5. COMPLETED → CREATE PRODUCTION OUT
+    // ==========================================
+
+    if (status === "COMPLETED") {
+      await connection.query(
+        `
+        INSERT INTO production_out
+          (
+            prod_in_id,
+            out_date,
+            shift,
+            remarks,
+            created_at
+          )
+        SELECT
+          prod_in_id,
+          NOW(),
+          shift_id,
+          remarks,
+          NOW()
+        FROM production_in
+        WHERE prod_in_id = ?
+        `,
+        [id],
+      );
+    }
+
+    // ==========================================
+    // 6. COMMIT
+    // ==========================================
+
+    await connection.commit();
+
+    console.log(`✅ Production ${id} updated: ${current} → ${status}`);
+
+    if (productionType === "FILLING") {
+      console.log(`✅ Filling ${fillingId} synchronized: ${status}`);
+    }
+
+    return res.json({
+      success: true,
+      message: "Production status updated successfully",
+      status,
     });
+  } catch (error) {
+    await connection.rollback();
+
+    console.error("❌ Update production status error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  } finally {
+    connection.release();
   }
-
-  await db.query(`UPDATE production_in SET status = ? WHERE prod_in_id = ?`, [
-    status,
-    id,
-  ]);
-
-  res.json({ success: true });
 };
 
 const ExcelJS = require("exceljs");
