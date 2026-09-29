@@ -487,11 +487,42 @@ const deleteProductionIn = async (req, res) => {
     const totalOut = Number(outRows[0].total_out);
 
     if (totalOut > 0) {
-      await connection.rollback();
+      // Production OUT already exists
+      // Therefore, don't delete and don't restore stock.
+      // Just mark Production IN as CANCELLED.
 
-      return res.status(400).json({
-        success: false,
-        message: "Cannot delete production. Production OUT already completed.",
+      await connection.query(
+        `
+    UPDATE production_in
+    SET status = 'CANCELLED'
+    WHERE prod_in_id = ?
+    `,
+        [id],
+      );
+
+      // If this is a filling production,
+      // also cancel the related filling record.
+
+      if (
+        production[0].production_type === "FILLING" &&
+        production[0].filling_id
+      ) {
+        await connection.query(
+          `
+      UPDATE filling
+      SET status = 'CANCELLED'
+      WHERE filling_id = ?
+      `,
+          [production[0].filling_id],
+        );
+      }
+
+      await connection.commit();
+
+      return res.status(200).json({
+        success: true,
+        action: "CANCELLED",
+        message: "Production cancelled because Production OUT already exists.",
       });
     }
 
