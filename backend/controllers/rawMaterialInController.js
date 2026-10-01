@@ -434,16 +434,17 @@ const exportMonthlyRawMaterialIn = async (req, res) => {
         in_date: row.in_date
           ? new Date(row.in_date).toISOString().split("T")[0]
           : "",
+        quantity: Number(row.quantity),
 
-        quantity: row.quantity,
+        unit_price: Number(row.unit_price),
 
-        unit_price: row.unit_price,
-
-        total_price: row.total_price,
+        total_price: Number(row.total_price),
 
         invoice_no: row.invoice_no || "-",
       });
     });
+    worksheet.getColumn("H").numFmt = "#,##0.00";
+    worksheet.getColumn("I").numFmt = "#,##0.00";
 
     // Header style
     worksheet.getRow(1).font = {
