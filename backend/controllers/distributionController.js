@@ -62,7 +62,8 @@ const getDistributions = async (req, res) => {
         END AS owner_name,
 
         di.quantity,
-        di.unit_price
+        di.unit_price,
+        di.batch_number
 
       FROM distribution_items di
 
@@ -268,17 +269,19 @@ const createDistribution = async (req, res) => {
           product_id,
           customer_id,
           filling_id,
+          batch_number,
           quantity,
           unit_price,
           is_active
         )
-        VALUES (?, ?, ?, ?, ?, ?, 1)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 1)
         `,
         [
           distribution_id,
           productId,
           itemCustomerId,
           fillingId,
+          Number(item.batch_number),
           quantity,
           unitPrice,
         ],
@@ -1030,14 +1033,23 @@ const updateDistribution = async (req, res) => {
           product_id,
           customer_id,
           filling_id,
+          batch_number,
           quantity,
           unit_price,
           is_active
         )
 
-        VALUES (?, ?, ?, ?, ?, ?, 1)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 1)
         `,
-        [id, productId, itemCustomerId, fillingId, quantity, unitPrice],
+        [
+          id,
+          productId,
+          itemCustomerId,
+          fillingId,
+          Number(item.batch_number),
+          quantity,
+          unitPrice,
+        ],
       );
 
       // =================================================

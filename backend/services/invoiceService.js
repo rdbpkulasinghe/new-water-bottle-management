@@ -40,6 +40,8 @@ const createInvoice = async (distribution_id, connection) => {
 
     product_id,
 
+    batch_number,
+
     quantity,
 
     unit_price
