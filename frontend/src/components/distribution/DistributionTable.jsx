@@ -104,6 +104,7 @@ export default function DistributionTable({
               <thead className="bg-gray-100">
                 <tr>
                   <th className="border p-2 text-left">Product</th>
+                  <th className="border p-2 text-left">Batch No</th>
 
                   <th className="border p-2 text-center">Qty</th>
 
@@ -126,6 +127,8 @@ export default function DistributionTable({
                         Size : {item.size}
                       </div>
                     </td>
+
+                    <td className="border text-center">{item.batch_number}</td>
 
                     <td className="border text-center">{item.quantity}</td>
 

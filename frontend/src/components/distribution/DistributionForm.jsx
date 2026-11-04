@@ -33,6 +33,7 @@ export default function DistributionForm({
       filling_id: "",
       stock_size: "",
       product_id: "",
+      batch_number: "",
       quantity: "",
       unit_price: "",
     },
@@ -86,6 +87,7 @@ export default function DistributionForm({
           filling_id: item.filling_id || "",
           stock_size: item.size || "",
           product_id: item.product_id || "",
+          batch_number: item.batch_number ?? "",
           quantity: item.quantity || "",
           unit_price: item.unit_price || "",
         })),
@@ -277,6 +279,7 @@ export default function DistributionForm({
         filling_id: "",
         stock_size: "",
         product_id: "",
+        batch_number: "",
         quantity: "",
         unit_price: "",
       },
@@ -324,6 +327,13 @@ export default function DistributionForm({
       if (!item.product_id) {
         e[`product_${i}`] = "Product required";
       }
+      if (
+        !item.batch_number ||
+        !Number.isInteger(Number(item.batch_number)) ||
+        Number(item.batch_number) <= 0
+      ) {
+        e[`batch_${i}`] = "Valid batch number required";
+      }
 
       if (!item.quantity) {
         e[`quantity_${i}`] = "Quantity required";
@@ -361,6 +371,8 @@ export default function DistributionForm({
 
         items: items.map((item) => ({
           product_id: Number(item.product_id),
+
+          batch_number: Number(item.batch_number),
 
           customer_id:
             item.stock_owner === "CUSTOMER"
@@ -865,6 +877,36 @@ export default function DistributionForm({
                     {errors[`product_${index}`] && (
                       <p className="mt-1 text-xs text-red-500">
                         {errors[`product_${index}`]}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* BATCH NUMBER */}
+
+                  <div className="mt-4">
+                    <label className="mb-1.5 block text-sm font-medium text-gray-700">
+                      Batch Number <span className="text-red-500">*</span>
+                    </label>
+
+                    <input
+                      type="number"
+                      min="1"
+                      step="1"
+                      placeholder="Enter batch number"
+                      value={item.batch_number}
+                      onChange={(e) =>
+                        handleItemChange(index, "batch_number", e.target.value)
+                      }
+                      className={`w-full rounded-lg border px-3 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 ${
+                        errors[`batch_${index}`]
+                          ? "border-red-400"
+                          : "border-gray-300"
+                      }`}
+                    />
+
+                    {errors[`batch_${index}`] && (
+                      <p className="mt-1 text-xs text-red-500">
+                        {errors[`batch_${index}`]}
                       </p>
                     )}
                   </div>
