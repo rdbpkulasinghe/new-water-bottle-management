@@ -38,6 +38,11 @@ export default function UserTable({ users, onEdit, onDelete, isAdmin }) {
                 {user.role_name === "Employee" && (
                   <span className="text-gray-600 font-semibold">Employee</span>
                 )}
+                {user.role_name === "Lorry Operator" && (
+                  <span className="text-orange-600 font-semibold">
+                    Lorry Operator
+                  </span>
+                )}
               </td>
 
               <td className="p-3">

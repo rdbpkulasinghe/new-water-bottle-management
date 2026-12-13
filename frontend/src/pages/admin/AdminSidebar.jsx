@@ -94,6 +94,16 @@ export default function AdminSidebar({ open, setOpen }) {
       path: "/admin/products",
       icon: FileText,
     },
+    {
+      name: "Lorries",
+      path: "/admin/lorries",
+      icon: Truck,
+    },
+    {
+      name: "Lorry Stock Management",
+      path: "/lorry-stock",
+      icon: Warehouse,
+    },
   ];
 
   return (

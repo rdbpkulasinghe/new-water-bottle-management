@@ -25,6 +25,7 @@ export default function InvoiceModal({ isOpen, setIsOpen, record }) {
           <thead>
             <tr className="bg-gray-100">
               <th>Product</th>
+              <th>Batch No</th>
               <th>Qty</th>
               <th>Price</th>
               <th>Total</th>
@@ -35,6 +36,7 @@ export default function InvoiceModal({ isOpen, setIsOpen, record }) {
             {record.items.map((i, index) => (
               <tr key={index}>
                 <td>{i.product_name}</td>
+                <td>{i.batch_number || "-"}</td>
                 <td>{i.quantity}</td>
                 <td>{i.unit_price}</td>
                 <td>{(i.quantity * i.unit_price).toFixed(2)}</td>

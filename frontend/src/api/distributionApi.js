@@ -36,3 +36,8 @@ export const exportDistributionReport = async (month) => {
 
   window.URL.revokeObjectURL(url);
 };
+
+// GET BATCH-WISE STOCK
+export const getBatchWiseStock = () => {
+  return api.get("/finished-goods-stock/batch-wise");
+};

@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { getFinishedGoodsStock } from "../../api/productionStockApi";
 import Pagination from "../Pagination";
+import LorryLoadingForm from "../production/LorryLoadingForm";
 
 export default function FinishedGoodsStock() {
   const [stocks, setStocks] = useState([]);
+  const [showLorryLoading, setShowLorryLoading] = useState(false);
   const [filter, setFilter] = useState("ALL");
 
   // ==============================
@@ -91,14 +93,18 @@ export default function FinishedGoodsStock() {
       {/* ============================== */}
       {/* HEADER */}
       {/* ============================== */}
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold">Finished Goods Stock</h1>
+      <div className="mb-6 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
+        <div>
+          <h1 className="text-2xl font-bold">Finished Goods Stock</h1>
 
-        <p className="text-gray-500 text-sm mt-1">
-          Live stock tracking dashboard
-        </p>
+          <p className="text-gray-500 text-sm mt-1">
+            Live stock tracking dashboard
+          </p>
+        </div>
       </div>
-
+      {showLorryLoading && (
+        <LorryLoadingForm onClose={() => setShowLorryLoading(false)} />
+      )}
       {/* ============================== */}
       {/* FILTER */}
       {/* ============================== */}

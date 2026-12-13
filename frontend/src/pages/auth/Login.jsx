@@ -27,15 +27,25 @@ export default function Login() {
       });
 
       const { token, user } = res.data;
+      console.log("LOGIN USER:", user);
 
       localStorage.setItem("token", token);
       localStorage.setItem("user", JSON.stringify(user));
       localStorage.setItem("role_id", user.role_id);
 
-      if (user.role_id === 1) {
-        navigate("/admin/dashboard");
+      console.log("SAVED TOKEN:", localStorage.getItem("token"));
+      console.log("SAVED ROLE:", localStorage.getItem("role_id"));
+
+      const roleId = Number(user.role_id);
+
+      if (roleId === 1) {
+        navigate("/admin/dashboard", { replace: true });
+      } else if (roleId === 4) {
+        console.log("BEFORE NAVIGATE:", roleId);
+        navigate("/lorry-operator/dashboard", { replace: true });
+        console.log("AFTER NAVIGATE");
       } else {
-        navigate("/dashboard");
+        navigate("/dashboard", { replace: true });
       }
     } catch (err) {
       setError(err.response?.data?.message || "Invalid email or password.");

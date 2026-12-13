@@ -1,21 +1,28 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Menu } from "lucide-react";
+import { Menu, Settings } from "lucide-react";
 
 export default function Navbar({ toggleSidebar }) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
 
-  const user = JSON.parse(localStorage.getItem("user"));
+  const user = JSON.parse(localStorage.getItem("user") || "null");
+
+  // Check whether the logged-in user is an admin
+  const isAdmin = Number(user?.role_id) === 1;
 
   const handleLogout = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("user");
-    localStorage.removeItem("role");
+    localStorage.removeItem("role_id");
 
+    setOpen(false);
     navigate("/", { replace: true });
+  };
 
-    window.location.reload();
+  const handleSettings = () => {
+    setOpen(false);
+    navigate("/admin/settings/batch-number");
   };
 
   return (
@@ -74,16 +81,16 @@ export default function Navbar({ toggleSidebar }) {
         {open && (
           <div
             className="
-                absolute
-                right-0
-                top-12
-                w-56
-                bg-white
-                rounded-lg
-                shadow-lg
-                border
-                z-50
-              "
+              absolute
+              right-0
+              top-12
+              w-56
+              bg-white
+              rounded-lg
+              shadow-lg
+              border
+              z-50
+            "
           >
             {/* USER */}
             <div className="px-4 py-3 border-b">
@@ -91,28 +98,50 @@ export default function Navbar({ toggleSidebar }) {
 
               <p
                 className="
-                    text-xs
-                    text-gray-500
-                    break-all
-                  "
+                  text-xs
+                  text-gray-500
+                  break-all
+                "
               >
                 {user?.email}
               </p>
             </div>
 
+            {/* SETTINGS - ADMIN ONLY */}
+            {isAdmin && (
+              <button
+                onClick={handleSettings}
+                className="
+                  w-full
+                  flex
+                  items-center
+                  gap-3
+                  text-left
+                  px-4
+                  py-3
+                  text-sm
+                  hover:bg-blue-50
+                  text-gray-700
+                "
+              >
+                <Settings size={17} />
+                Settings
+              </button>
+            )}
+
             {/* LOGOUT */}
             <button
               onClick={handleLogout}
               className="
-                  w-full
-                  text-left
-                  px-4
-                  py-2
-                  text-sm
-                  hover:bg-red-500
-                  hover:text-white
-                  rounded-b-lg
-                "
+                w-full
+                text-left
+                px-4
+                py-2
+                text-sm
+                hover:bg-red-500
+                hover:text-white
+                rounded-b-lg
+              "
             >
               Logout
             </button>

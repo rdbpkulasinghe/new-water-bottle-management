@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 import DistributionForm from "./DistributionForm";
 import DistributionTable from "./DistributionTable";
+import LorryLoadingForm from "../lorry/LorryLoadingForm";
 
 import {
   getDistributions,
@@ -59,6 +60,7 @@ export default function Distribution() {
 
   const [isOpen, setIsOpen] = useState(false);
   const [editing, setEditing] = useState(null);
+  const [isLorryLoadingOpen, setIsLorryLoadingOpen] = useState(false);
 
   // =========================
   // LOAD ALL
@@ -124,6 +126,13 @@ export default function Distribution() {
             className="bg-green-600 text-white px-4 py-2 rounded"
           >
             Export Excel
+          </button>
+          <button
+            onClick={() => setIsLorryLoadingOpen(true)}
+            className="bg-green-700 hover:bg-green-800 text-white px-4 py-2 rounded"
+          >
+            <span className="mr-2">🚚</span>
+            Load to Lorry
           </button>
 
           <button
@@ -204,6 +213,11 @@ export default function Distribution() {
           setEditing={setEditing}
           reload={loadAll}
         />
+      )}
+
+      {/* LORRY LOADING FORM */}
+      {isLorryLoadingOpen && (
+        <LorryLoadingForm onClose={() => setIsLorryLoadingOpen(false)} />
       )}
     </div>
   );

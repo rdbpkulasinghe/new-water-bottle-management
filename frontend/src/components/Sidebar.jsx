@@ -15,6 +15,7 @@ import { Link, useLocation } from "react-router-dom";
 
 export default function Sidebar({ open, setOpen }) {
   const location = useLocation();
+  const roleId = Number(localStorage.getItem("role_id"));
 
   const menus = [
     {
@@ -88,6 +89,16 @@ export default function Sidebar({ open, setOpen }) {
       path: "/Products",
       icon: <FileText size={20} />,
     },
+    {
+      name: "Lorries",
+      path: "/admin/lorries",
+      icon: <Truck size={20} />,
+    },
+    {
+      name: "Lorry Stock Management",
+      path: "/lorry-stock",
+      icon: <Warehouse size={20} />,
+    },
   ];
 
   return (
@@ -148,12 +159,17 @@ export default function Sidebar({ open, setOpen }) {
 
         {/* MENU */}
         <nav className="px-3 space-y-2">
-          {menus.map((menu) => (
-            <Link
-              key={menu.path}
-              to={menu.path}
-              onClick={() => setOpen(false)}
-              className={`
+          {menus
+            .filter(
+              (menu) =>
+                menu.path !== "/lorry-stock" || [1, 2, 4].includes(roleId),
+            )
+            .map((menu) => (
+              <Link
+                key={menu.path}
+                to={menu.path}
+                onClick={() => setOpen(false)}
+                className={`
                 flex
                 items-center
                 gap-3
@@ -169,12 +185,12 @@ export default function Sidebar({ open, setOpen }) {
                 }
 
               `}
-            >
-              {menu.icon}
+              >
+                {menu.icon}
 
-              <span>{menu.name}</span>
-            </Link>
-          ))}
+                <span>{menu.name}</span>
+              </Link>
+            ))}
         </nav>
       </aside>
     </>

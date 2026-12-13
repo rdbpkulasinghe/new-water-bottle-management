@@ -18,6 +18,14 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import Products from "./pages/Products";
 import Payment from "./pages/payment";
 import Filling from "./pages/filling";
+import LorryOperatorDashboard from "./pages/lorry/LorryOperatorDashboard";
+import LorryStockManagement from "./components/lorry/LorryStockManagement";
+import LorryOperatorLayout from "./pages/lorry/LorryOperatorLayout";
+import LorryOperatorStock from "./pages/lorry/LorryOperatorStock";
+import LorryOperatorDistribution from "./pages/lorry/LorryOperatorDistribution";
+import LorryOperatorDistributions from "./pages/lorry/LorryOperatorDistributions";
+import LorryOperatorEditDistribution from "./pages/lorry/LorryOperatorEditDistribution";
+import LorryOperatorPayments from "./pages/lorry/LorryOperatorPayments";
 
 // ADMIN
 import AdminDashboard from "./pages/admin/Dashboard";
@@ -36,18 +44,46 @@ import AdUser from "./pages/admin/User";
 import AdProducts from "./pages/admin/Products";
 import AdPayments from "./pages/admin/payment";
 import AdFilling from "./pages/admin/Filling";
+import BatchNumberSettings from "./pages/admin/BatchNumberSettings";
+import AdLorry from "./pages/admin/Lorry";
+
+function HomeRoute() {
+  const token = localStorage.getItem("token");
+  const roleId = Number(localStorage.getItem("role_id"));
+
+  if (!token) {
+    return <Login />;
+  }
+
+  if (roleId === 1) {
+    return <Navigate to="/admin/dashboard" replace />;
+  }
+
+  if (roleId === 4) {
+    return <Navigate to="/lorry-operator/dashboard" replace />;
+  }
+
+  return <Navigate to="/dashboard" replace />;
+}
+
+// LORRY OPERATOR ROUTE PROTECTION
+function LorryOperatorRoute({ children }) {
+  const token = localStorage.getItem("token");
+  const roleId = Number(localStorage.getItem("role_id"));
+
+  if (!token || roleId !== 4) {
+    return <Navigate to="/" replace />;
+  }
+
+  return children;
+}
 
 function App() {
-  const isAuth = localStorage.getItem("token");
-
   return (
     <BrowserRouter>
       <Routes>
         {/* LOGIN */}
-        <Route
-          path="/"
-          element={isAuth ? <Navigate to="/dashboard" /> : <Login />}
-        />
+        <Route path="/" element={<HomeRoute />} />
 
         {/* PROTECTED ROUTES */}
         <Route
@@ -58,6 +94,58 @@ function App() {
             </ProtectedRoute>
           }
         />
+
+        <Route
+          path="/lorry-operator/dashboard"
+          element={
+            <LorryOperatorRoute>
+              <LorryOperatorLayout>
+                <LorryOperatorDashboard />
+              </LorryOperatorLayout>
+            </LorryOperatorRoute>
+          }
+        />
+        <Route
+          path="/lorry-operator/stock"
+          element={
+            <LorryOperatorRoute>
+              <LorryOperatorLayout>
+                <LorryOperatorStock />
+              </LorryOperatorLayout>
+            </LorryOperatorRoute>
+          }
+        />
+        <Route
+          path="/lorry-operator/distribution"
+          element={
+            <LorryOperatorRoute>
+              <LorryOperatorLayout>
+                <LorryOperatorDistribution />
+              </LorryOperatorLayout>
+            </LorryOperatorRoute>
+          }
+        />
+        <Route
+          path="/lorry-operator/distributions"
+          element={
+            <LorryOperatorRoute>
+              <LorryOperatorLayout>
+                <LorryOperatorDistributions />
+              </LorryOperatorLayout>
+            </LorryOperatorRoute>
+          }
+        />
+        <Route
+          path="/lorry-operator/payments"
+          element={
+            <LorryOperatorRoute>
+              <LorryOperatorLayout>
+                <LorryOperatorPayments />
+              </LorryOperatorLayout>
+            </LorryOperatorRoute>
+          }
+        />
+
         {/* ADMIN DASHBOARD */}
         <Route
           path="/admin/dashboard"
@@ -65,6 +153,16 @@ function App() {
             <AdminRoute>
               <AdminLayout>
                 <AdminDashboard />
+              </AdminLayout>
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/admin/settings/batch-number"
+          element={
+            <AdminRoute>
+              <AdminLayout>
+                <BatchNumberSettings />
               </AdminLayout>
             </AdminRoute>
           }
@@ -128,6 +226,16 @@ function App() {
           }
         />
         <Route
+          path="/admin/lorries"
+          element={
+            <AdminRoute>
+              <AdminLayout>
+                <AdLorry />
+              </AdminLayout>
+            </AdminRoute>
+          }
+        />
+        <Route
           path="/admin/raw-material-in"
           element={
             <ProtectedRoute>
@@ -175,7 +283,16 @@ function App() {
             </ProtectedRoute>
           }
         />
-
+        <Route
+          path="/lorry-stock"
+          element={
+            <ProtectedRoute>
+              <AdminLayout>
+                <LorryStockManagement />
+              </AdminLayout>
+            </ProtectedRoute>
+          }
+        />
         <Route
           path="/suppliers"
           element={
@@ -296,6 +413,16 @@ function App() {
             <ProtectedRoute>
               <Filling />
             </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/lorry-operator/distributions/edit/:id"
+          element={
+            <LorryOperatorRoute>
+              <LorryOperatorLayout>
+                <LorryOperatorEditDistribution />
+              </LorryOperatorLayout>
+            </LorryOperatorRoute>
           }
         />
 

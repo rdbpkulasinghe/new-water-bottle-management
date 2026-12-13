@@ -6,6 +6,7 @@ import { getProductionMaterials } from "../../api/rawMaterialStockApi";
 import { createProductionIn } from "../../api/productionApi";
 import { getProducts } from "../../api/productApi";
 import { getFillings } from "../../api/fillingApi";
+import { getBatchNumberSettings } from "../../api/batchNumberSettingsApi";
 
 import NormalForm from "./NormalForm";
 import FillingForm from "./FillingForm";
@@ -16,6 +17,8 @@ export default function ProductionForm({ setIsOpen, refresh }) {
   const [users, setUsers] = useState([]);
   const [products, setProducts] = useState([]);
   const [fillings, setFillings] = useState([]);
+  const [batchMode, setBatchMode] = useState("DATE");
+  const [batchNumber, setBatchNumber] = useState("");
 
   const [selectedFilling, setSelectedFilling] = useState(null);
 
@@ -41,6 +44,19 @@ export default function ProductionForm({ setIsOpen, refresh }) {
       quantity: "",
     },
   ]);
+
+  useEffect(() => {
+    const loadBatchSettings = async () => {
+      try {
+        const response = await getBatchNumberSettings();
+        setBatchMode(response.data.batch_mode);
+      } catch (error) {
+        console.error("Failed to load batch number settings:", error);
+      }
+    };
+
+    loadBatchSettings();
+  }, []);
 
   // =========================
   // LOAD DATA
@@ -321,6 +337,14 @@ export default function ProductionForm({ setIsOpen, refresh }) {
       newErrors.in_date = "Date is required";
     }
 
+    if (!formData.in_date) {
+      newErrors.in_date = "Date is required";
+    }
+
+    if (batchMode === "MANUAL" && !batchNumber.trim()) {
+      newErrors.batch_number = "Batch Number is required";
+    }
+
     if (!formData.shift_id) {
       newErrors.shift_id = "Shift is required";
     }
@@ -350,10 +374,6 @@ export default function ProductionForm({ setIsOpen, refresh }) {
         newErrors.filling_id = "Filling record is required";
       }
     }
-
-    // =========================
-    // MATERIAL VALIDATION
-    // =========================
 
     // =========================
     // MATERIAL VALIDATION
@@ -469,6 +489,13 @@ export default function ProductionForm({ setIsOpen, refresh }) {
 
         product_id: Number(formData.product_id),
 
+        batch_number:
+          batchMode === "DATE"
+            ? formData.in_date.replaceAll("-", "")
+            : batchNumber.trim(),
+
+            
+
         shift_id: Number(formData.shift_id),
 
         operator_id: Number(formData.operator_id),
@@ -562,6 +589,34 @@ export default function ProductionForm({ setIsOpen, refresh }) {
 
             {errors.in_date && (
               <p className="text-red-600 text-sm">{errors.in_date}</p>
+            )}
+          </div>
+
+          {/* BATCH NUMBER */}
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Batch Number
+            </label>
+
+            {batchMode === "DATE" ? (
+              <input
+                type="text"
+                value={
+                  formData.in_date ? formData.in_date.replaceAll("-", "") : ""
+                }
+                readOnly
+                placeholder="Select production date first"
+                className="w-full border p-2 rounded bg-gray-100"
+              />
+            ) : (
+              <input
+                type="text"
+                value={batchNumber}
+                onChange={(e) => setBatchNumber(e.target.value)}
+                placeholder="Enter Batch Number"
+                className="w-full border p-2 rounded"
+              />
             )}
           </div>
 

@@ -148,7 +148,11 @@ export default function ProductionOverview() {
 
       {/* CHART */}
 
-      <div className="w-full h-[240px] sm:h-[320px] lg:h-[360px] mt-3 sm:mt-4">
+      <div
+        className="w-full min-w-0 h-[240px] sm:h-[320px] lg:h-[360px] mt-3 sm:mt-4"
+        style={{ width: "100%", minWidth: 0 }}
+      >
+        {" "}
         {loading ? (
           <div className="h-full flex items-center justify-center">
             <p className="text-xs sm:text-sm text-gray-400 text-center">
@@ -162,7 +166,8 @@ export default function ProductionOverview() {
             </p>
           </div>
         ) : (
-          <ResponsiveContainer width="100%" height="100%">
+          <ResponsiveContainer width="100%" height="100%" debounce={100}>
+            {" "}
             <LineChart
               data={data}
               margin={{

@@ -13,3 +13,10 @@ export const updateUser = (id, data) => api.put(`/users/${id}`, data);
 
 // DELETE
 export const deleteUser = (id) => api.delete(`/users/${id}`);
+
+// LORRY OPERATORS
+export const createLorryOperator = (data) =>
+  api.post("/users/lorry-operators/create", data);
+
+export const getLorryOperators = () =>
+  api.get("/users/lorry-operators");

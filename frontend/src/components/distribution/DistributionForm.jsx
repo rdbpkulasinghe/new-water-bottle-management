@@ -7,6 +7,10 @@ import {
   getFinishedGoodsStock,
 } from "../../api/distributionApi";
 
+import { getBatchWiseStock } from "../../api/distributionApi";
+
+import { getDistributionSettings } from "../../api/distributionSettingsApi";
+
 import { Trash2 } from "lucide-react";
 import Select from "react-select";
 
@@ -41,6 +45,8 @@ export default function DistributionForm({
 
   const [errors, setErrors] = useState({});
   const [error, setError] = useState("");
+  const [batchWiseStock, setBatchWiseStock] = useState([]);
+  const [batchSelectionMode, setBatchSelectionMode] = useState("FIFO");
 
   // =====================================
   // LOAD FINISHED GOODS STOCK
@@ -50,6 +56,14 @@ export default function DistributionForm({
     const loadFinishedGoods = async () => {
       try {
         const response = await getFinishedGoodsStock();
+        console.log("FINISHED GOODS DATA:", response.data);
+        const batchResponse = await getBatchWiseStock();
+        setBatchWiseStock(batchResponse.data);
+
+        const settingsResponse = await getDistributionSettings();
+        setBatchSelectionMode(
+          settingsResponse.data.batch_selection_mode || "FIFO",
+        );
         setFinishedGoods(response.data);
       } catch (err) {
         console.log(err);
@@ -65,7 +79,8 @@ export default function DistributionForm({
   // =====================================
 
   useEffect(() => {
-    if (editing) {
+    if (editing && finishedGoods.length > 0) {
+      console.log("EDITING ITEMS DATA:", editing.items);
       setFormData({
         customer_id: editing.customer_id,
         distribution_date: editing.distribution_date?.split("T")[0] || "",
@@ -74,27 +89,45 @@ export default function DistributionForm({
       });
 
       setItems(
-        editing.items.map((item) => ({
-          stock_owner:
+        editing.items.map((item) => {
+          const owner =
             item.owner_type ||
             (item.filling_id
               ? "FILLING"
               : item.customer_id
                 ? "CUSTOMER"
-                : "COMPANY"),
+                : "COMPANY");
 
-          stock_customer_id: item.customer_id || "",
-          filling_id: item.filling_id || "",
-          stock_size: item.size || "",
-          product_id: item.product_id || "",
-          batch_number: item.batch_number ?? "",
-          quantity: item.quantity || "",
-          unit_price: item.unit_price || "",
-        })),
+          const matchingStock = finishedGoods.find((stock) => {
+            return (
+              String(stock.product_id) === String(item.product_id) &&
+              (owner === "COMPANY"
+                ? stock.customer_id == null && stock.filling_id == null
+                : owner === "CUSTOMER"
+                  ? String(stock.customer_id) === String(item.customer_id)
+                  : String(stock.filling_id) === String(item.filling_id))
+            );
+          });
+
+          return {
+            stock_owner: owner,
+            stock_customer_id: item.customer_id || "",
+            filling_id: item.filling_id || "",
+            stock_size: item.size || matchingStock?.size || "",
+            product_id: item.product_id || "",
+
+            allocations: item.allocations || [],
+
+            batch_number:
+              item.allocations?.[0]?.batch_number || item.batch_number || "",
+
+            quantity: Number(item.quantity) || "",
+            unit_price: item.unit_price || "",
+          };
+        }),
       );
     }
-  }, [editing]);
-
+  }, [editing, finishedGoods]);
   // =====================================
   // INPUT CHANGE
   // =====================================
@@ -255,6 +288,34 @@ export default function DistributionForm({
       }
     }
 
+    // SAME PRODUCT + SIZE MUST HAVE SAME PRICE
+    if (field === "unit_price") {
+      const currentItem = data[index];
+
+      const sameProductItems = data.filter(
+        (item, i) =>
+          i !== index &&
+          String(item.product_id) === String(currentItem.product_id) &&
+          String(item.stock_size) === String(currentItem.stock_size) &&
+          item.unit_price !== "",
+      );
+
+      const enteredPrice = Math.round(Number(value) * 100);
+
+      const priceMismatch = sameProductItems.some(
+        (item) => Math.round(Number(item.unit_price) * 100) !== enteredPrice,
+      );
+
+      if (priceMismatch) {
+        setErrors((prev) => ({
+          ...prev,
+          [`price_${index}`]:
+            "Same Product and Size must have the same Unit Price in one invoice.",
+        }));
+        return;
+      }
+    }
+
     setItems(data);
 
     setErrors((prev) => {
@@ -315,6 +376,26 @@ export default function DistributionForm({
       e.distribution_date = "Date required";
     }
 
+    // CHECK SAME PRODUCT + SIZE PRICE
+    const priceMap = new Map();
+
+    items.forEach((item, i) => {
+      if (!item.product_id || !item.stock_size || item.unit_price === "") {
+        return;
+      }
+
+      const key = `${item.product_id}_${item.stock_size}`;
+
+      const price = Math.round(Number(item.unit_price) * 100);
+
+      if (priceMap.has(key) && priceMap.get(key) !== price) {
+        e[`price_${i}`] =
+          "Same Product and Size must have the same Unit Price.";
+      } else {
+        priceMap.set(key, price);
+      }
+    });
+
     items.forEach((item, i) => {
       if (!item.stock_owner) {
         e[`owner_${i}`] = "Stock owner required";
@@ -327,12 +408,8 @@ export default function DistributionForm({
       if (!item.product_id) {
         e[`product_${i}`] = "Product required";
       }
-      if (
-        !item.batch_number ||
-        !Number.isInteger(Number(item.batch_number)) ||
-        Number(item.batch_number) <= 0
-      ) {
-        e[`batch_${i}`] = "Valid batch number required";
+      if (batchSelectionMode === "MANUAL" && !item.batch_number) {
+        e[`batch_${i}`] = "Batch number required";
       }
 
       if (!item.quantity) {
@@ -371,8 +448,9 @@ export default function DistributionForm({
 
         items: items.map((item) => ({
           product_id: Number(item.product_id),
+          batch_number: item.batch_number || null,
 
-          batch_number: Number(item.batch_number),
+          allocations: item.allocations || [],
 
           customer_id:
             item.stock_owner === "CUSTOMER"
@@ -382,7 +460,6 @@ export default function DistributionForm({
           filling_id: item.stock_owner === "FILLING" ? item.filling_id : null,
 
           quantity: Number(item.quantity),
-
           unit_price: Number(item.unit_price),
         })),
       };
@@ -572,32 +649,41 @@ export default function DistributionForm({
           <div className="space-y-4">
             {items.map((item, index) => {
               const ownerProducts = finishedGoods.filter((stock) => {
-                // COMPANY
+                const isSavedProduct =
+                  editing &&
+                  String(stock.product_id) === String(item.product_id) &&
+                  String(stock.size) === String(item.stock_size) &&
+                  (item.stock_owner === "COMPANY"
+                    ? stock.filling_id == null && stock.customer_id == null
+                    : item.stock_owner === "CUSTOMER"
+                      ? stock.filling_id == null &&
+                        String(stock.customer_id) ===
+                          String(item.stock_customer_id)
+                      : item.stock_owner === "FILLING"
+                        ? String(stock.filling_id) === String(item.filling_id)
+                        : false);
+
+                const hasStock = Number(stock.current_balance || 0) > 0;
 
                 if (item.stock_owner === "COMPANY") {
                   return (
                     stock.filling_id == null &&
                     stock.customer_id == null &&
-                    Number(stock.current_balance || 0) > 0
+                    (hasStock || isSavedProduct)
                   );
                 }
-
-                // CUSTOMER
 
                 if (item.stock_owner === "CUSTOMER") {
                   return (
                     stock.filling_id == null &&
                     stock.customer_id != null &&
-                    Number(stock.current_balance || 0) > 0
+                    (hasStock || isSavedProduct)
                   );
                 }
 
-                // FILLING
-
                 if (item.stock_owner === "FILLING") {
                   return (
-                    stock.filling_id != null &&
-                    Number(stock.current_balance || 0) > 0
+                    stock.filling_id != null && (hasStock || isSavedProduct)
                   );
                 }
 
@@ -641,6 +727,35 @@ export default function DistributionForm({
                     .map((stock) => [stock.filling_id, stock.filling_id]),
                 ).values(),
               ];
+              // AVAILABLE BATCHES
+              const availableBatches = batchWiseStock.filter((stock) => {
+                if (
+                  String(stock.product_id) !== String(item.product_id) ||
+                  Number(stock.current_balance || 0) <= 0
+                ) {
+                  return false;
+                }
+
+                if (item.stock_owner === "COMPANY") {
+                  return stock.stock_type === "COMPANY";
+                }
+
+                if (item.stock_owner === "CUSTOMER") {
+                  return (
+                    stock.stock_type === "CUSTOMER" &&
+                    String(stock.customer_id) === String(item.stock_customer_id)
+                  );
+                }
+
+                if (item.stock_owner === "FILLING") {
+                  return (
+                    stock.stock_type === "FILLING" &&
+                    String(stock.filling_id) === String(item.filling_id)
+                  );
+                }
+
+                return false;
+              });
 
               return (
                 <div
@@ -835,9 +950,23 @@ export default function DistributionForm({
                         data[index].stock_customer_id =
                           selectedStock?.customer_id || "";
 
-                        // ONLY FILLING
-                        // AUTO QUANTITY
+                        // FIND SAME PRODUCT + SIZE IN OTHER ROWS
+                        const existingItem = data.find(
+                          (otherItem, i) =>
+                            i !== index &&
+                            String(otherItem.product_id) ===
+                              String(selectedStock?.product_id) &&
+                            String(otherItem.stock_size) ===
+                              String(selectedStock?.size) &&
+                            otherItem.unit_price !== "",
+                        );
 
+                        // AUTO-FILL EXISTING UNIT PRICE
+                        if (existingItem) {
+                          data[index].unit_price = existingItem.unit_price;
+                        }
+
+                        // ONLY FILLING -> AUTO QUANTITY
                         if (selectedStock?.filling_id != null) {
                           data[index].filling_id = selectedStock.filling_id;
 
@@ -885,24 +1014,43 @@ export default function DistributionForm({
 
                   <div className="mt-4">
                     <label className="mb-1.5 block text-sm font-medium text-gray-700">
-                      Batch Number <span className="text-red-500">*</span>
+                      Batch Number
+                      {batchSelectionMode === "MANUAL" && (
+                        <span className="text-red-500"> *</span>
+                      )}
                     </label>
 
-                    <input
-                      type="number"
-                      min="1"
-                      step="1"
-                      placeholder="Enter batch number"
-                      value={item.batch_number}
-                      onChange={(e) =>
-                        handleItemChange(index, "batch_number", e.target.value)
-                      }
-                      className={`w-full rounded-lg border px-3 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 ${
-                        errors[`batch_${index}`]
-                          ? "border-red-400"
-                          : "border-gray-300"
-                      }`}
-                    />
+                    {batchSelectionMode === "MANUAL" ? (
+                      <select
+                        value={item.batch_number}
+                        onChange={(e) =>
+                          handleItemChange(
+                            index,
+                            "batch_number",
+                            e.target.value,
+                          )
+                        }
+                        disabled={!item.product_id}
+                        className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm"
+                      >
+                        <option value="">Select available batch</option>
+
+                        {availableBatches.map((batch) => (
+                          <option
+                            key={batch.stock_id}
+                            value={batch.batch_number}
+                          >
+                            {batch.batch_number} — Available:{" "}
+                            {batch.current_balance}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <p className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2.5 text-sm text-blue-700">
+                        Automatic FIFO — System will select the oldest available
+                        batch.
+                      </p>
+                    )}
 
                     {errors[`batch_${index}`] && (
                       <p className="mt-1 text-xs text-red-500">

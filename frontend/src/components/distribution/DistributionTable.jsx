@@ -73,12 +73,18 @@ export default function DistributionTable({
                     remarks: r.remarks,
 
                     items: r.items.map((item) => ({
+                      ...item,
                       product_id: item.product_id,
                       customer_id: item.customer_id || null,
                       owner_type: item.owner_type,
                       filling_id: item.filling_id || null,
                       quantity: item.quantity,
                       unit_price: item.unit_price,
+                      allocations: item.allocations || [],
+                      batch_number:
+                        item.allocations?.[0]?.batch_number ||
+                        item.batch_number ||
+                        "",
                     })),
                   });
 
@@ -128,7 +134,17 @@ export default function DistributionTable({
                       </div>
                     </td>
 
-                    <td className="border text-center">{item.batch_number}</td>
+                    <td className="border text-center">
+                      {[
+                        ...new Set(
+                          (item.allocations || [])
+                            .map((a) => String(a.batch_number || "").trim())
+                            .filter(Boolean),
+                        ),
+                      ].join(", ") ||
+                        item.batch_number ||
+                        "-"}
+                    </td>
 
                     <td className="border text-center">{item.quantity}</td>
 

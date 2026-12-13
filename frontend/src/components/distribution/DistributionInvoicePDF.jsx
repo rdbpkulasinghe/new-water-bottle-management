@@ -94,16 +94,54 @@ export default function DistributionInvoicePDF({ record }) {
     // ITEMS TABLE
     // =========================
 
-    const rows = record.items.map((item) => {
-      const ownerTag = getOwnerTag(item);
+    // =========================
+    // ITEMS TABLE
+    // =========================
+    console.log("DISTRIBUTION ITEMS:", JSON.stringify(record.items, null, 2));
+    const groupedItems = Object.values(
+      (record.items || []).reduce((acc, item) => {
+        // Same Product + Size = One Row
+        const key = `${item.product_id}_${item.size}`;
 
-      return [
-        `${item.product_name} (${item.size})${ownerTag}`,
-        item.quantity,
-        Number(item.unit_price).toFixed(2),
-        (Number(item.quantity) * Number(item.unit_price)).toFixed(2),
-      ];
-    });
+        if (!acc[key]) {
+          acc[key] = {
+            ...item,
+            quantity: 0,
+            batches: [],
+          };
+        }
+
+        // Add quantity
+        acc[key].quantity += Number(item.quantity || 0);
+
+        // Get batch numbers from allocations
+        const allocations = Array.isArray(item.allocations)
+          ? item.allocations
+          : [];
+
+        const batchNumbers = allocations.length
+          ? allocations.map((a) => a.batch_number)
+          : [item.batch_number];
+
+        batchNumbers.forEach((batch) => {
+          const batchNo = String(batch || "").trim();
+
+          if (batchNo && !acc[key].batches.includes(batchNo)) {
+            acc[key].batches.push(batchNo);
+          }
+        });
+
+        return acc;
+      }, {}),
+    );
+
+    // Create PDF rows
+    const rows = groupedItems.map((item) => [
+      `${item.product_name} (${item.size})${getOwnerTag(item)}`,
+      item.quantity,
+      Number(item.unit_price).toFixed(2),
+      (item.quantity * Number(item.unit_price)).toFixed(2),
+    ]);
 
     autoTable(doc, {
       startY: 105,
