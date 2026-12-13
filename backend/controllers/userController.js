@@ -198,6 +198,90 @@ const restoreUsers = async (req, res) => {
   }
 };
 
+// CREATE LORRY OPERATOR
+const createLorryOperator = async (req, res) => {
+  let connection;
+
+  try {
+    const { username, email, password, lorry_id } = req.body;
+
+    if (!username || !email || !password || !lorry_id) {
+      return res.status(400).json({
+        message: "All fields are required",
+      });
+    }
+
+    connection = await db.getConnection();
+    await connection.beginTransaction();
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    const [userResult] = await connection.query(
+      `INSERT INTO users
+       (username, email, password, role_id, is_active)
+       VALUES (?, ?, ?, 4, 1)`,
+      [username, email, hashedPassword]
+    );
+
+    await connection.query(
+      `INSERT INTO lorry_operator_assignment
+       (user_id, lorry_id)
+       VALUES (?, ?)`,
+      [userResult.insertId, lorry_id]
+    );
+
+    await connection.commit();
+
+    res.status(201).json({
+      success: true,
+      message: "Lorry Operator created successfully",
+    });
+
+  } catch (error) {
+    if (connection) await connection.rollback();
+
+    console.log(error);
+
+    res.status(400).json({
+      message: "Failed to create Lorry Operator",
+    });
+
+  } finally {
+    if (connection) connection.release();
+  }
+};
+
+
+// GET LORRY OPERATORS
+const getLorryOperators = async (req, res) => {
+  try {
+    const [rows] = await db.query(`
+      SELECT
+        u.user_id,
+        u.username,
+        u.email,
+        u.is_active,
+        l.lorry_id,
+        l.lorry_number
+      FROM users u
+      LEFT JOIN lorry_operator_assignment a
+        ON u.user_id = a.user_id
+      LEFT JOIN lorry l
+        ON a.lorry_id = l.lorry_id
+      WHERE u.role_id = 4
+      ORDER BY u.user_id DESC
+    `);
+
+    res.status(200).json(rows);
+
+  } catch (error) {
+    console.log(error);
+    res.status(500).json({
+      message: "Failed to fetch Lorry Operators",
+    });
+  }
+};
+
 module.exports = {
   getUsers,
   getUserById,
@@ -205,4 +289,6 @@ module.exports = {
   updateUsers,
   deleteUsers,
   restoreUsers,
+  createLorryOperator,
+  getLorryOperators,
 };

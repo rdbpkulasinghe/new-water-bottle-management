@@ -164,6 +164,7 @@ const createProductionOut = async (req, res) => {
     pi.target_quantity,
     pi.production_type,
     pi.filling_id,
+    pi.batch_number,
     p.size
     FROM production_in pi
     LEFT JOIN products p ON pi.product_id = p.product_id
@@ -183,6 +184,7 @@ const createProductionOut = async (req, res) => {
     const production_type = productionData.production_type;
     const filling_id = productionData.filling_id;
     const size = productionData.size;
+    const batch_number = productionData.batch_number;
 
     const is19L = is19LBottle(size);
 
@@ -263,6 +265,7 @@ const createProductionOut = async (req, res) => {
   INSERT INTO production_out
   (
     prod_in_id,
+    batch_number,
     production_type,
     filling_id,
     product_id,
@@ -275,10 +278,11 @@ const createProductionOut = async (req, res) => {
     customer_id,
     is_active
   )
-  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
   `,
       [
         prod_in_id,
+        batch_number,
         production_type,
         filling_id || null,
         product_id,
@@ -366,44 +370,25 @@ const createProductionOut = async (req, res) => {
         }
       }
 
-      // ================================================
-      // FINISHED GOODS STOCK
-      // ================================================
-      //
-      // BOTH NORMAL AND 19L LABEL OUTPUT COME HERE.
-      //
-      // For 19L:
-      //   out_quantity = Finished Goods quantity
-      //
-      //   used_label_quantity = Raw Label deduction
-      //
-      // ================================================
-
       const [fg] = await connection.query(
         `
-    SELECT
-      stock_id,
-      out_quantity,
-      current_balance
-    FROM finished_goods_stock
-    WHERE product_id = ?
-    AND (
-      (? IS NULL AND filling_id IS NULL)
-      OR filling_id = ?
-    )
-    AND label_material_id = ?
-    AND (
-      (? IS NULL AND customer_id IS NULL)
-      OR customer_id = ?
-    )
-    LIMIT 1
-    `,
+        SELECT
+          stock_id,
+          out_quantity,
+          current_balance
+        FROM finished_goods_stock
+        WHERE product_id = ?
+        AND batch_number <=> ?
+        AND filling_id <=> ?
+        AND label_material_id = ?
+        AND customer_id <=> ?
+        LIMIT 1
+        `,
         [
           product_id,
-          filling_id || null,
+          batch_number,
           filling_id || null,
           label_material_id,
-          customer_id || null,
           customer_id || null,
         ],
       );
@@ -411,48 +396,102 @@ const createProductionOut = async (req, res) => {
       if (fg.length === 0) {
         await connection.query(
           `
-      INSERT INTO finished_goods_stock
-      (
-        product_id,
-        filling_id,
-        label_material_id,
-        customer_id,
-        out_quantity,
-        current_balance
-      )
-      VALUES (?, ?, ?, ?, ?, ?)
-      `,
+          INSERT INTO finished_goods_stock
+          (
+            product_id,
+            batch_number,
+            filling_id,
+            label_material_id,
+            customer_id,
+            out_quantity,
+            current_balance
+          )
+          VALUES (?, ?, ?, ?, ?, ?, ?)
+          `,
           [
             product_id,
+            batch_number,
             filling_id || null,
             label_material_id,
             customer_id || null,
-
-            // IMPORTANT:
-            // FG uses OUT QUANTITY
-            out_quantity,
-            out_quantity,
+            Number(out_quantity),
+            Number(out_quantity),
           ],
         );
       } else {
         await connection.query(
           `
-      UPDATE finished_goods_stock
-      SET
-        out_quantity = out_quantity + ?,
-        current_balance = current_balance + ?
-      WHERE stock_id = ?
-      `,
-          [
-            // IMPORTANT:
-            // FG uses OUT QUANTITY
-            out_quantity,
-            out_quantity,
-            fg[0].stock_id,
-          ],
+          UPDATE finished_goods_stock
+          SET
+            out_quantity = out_quantity + ?,
+            current_balance = current_balance + ?
+          WHERE stock_id = ?
+          `,
+          [Number(out_quantity), Number(out_quantity), fg[0].stock_id],
         );
       }
-    }
+
+      console.log("MAIN STOCK BLOCK REACHED", {
+  product_id,
+  batch_number,
+  out_quantity
+});
+
+      // ================================================
+      // COMPANY MAIN STOCK - BATCH WISE
+      // ================================================
+
+      if (!batch_number) {
+        throw new Error("Batch number is required for Main Stock");
+      }
+
+      const mainQty = Number(out_quantity);
+
+      const [mainStock] = await connection.query(
+        `
+        SELECT stock_id
+        FROM main_stock
+        WHERE product_id = ?
+        AND batch_number = ?
+        LIMIT 1
+        `,
+        [product_id, batch_number],
+      );
+
+      console.log("MAIN STOCK CHECK", mainStock);
+
+      if (mainStock.length === 0) {
+        await connection.query(
+          `
+          INSERT INTO main_stock
+          (
+            product_id,
+            batch_number,
+            quantity_in,
+            quantity_out,
+            current_balance
+          )
+          VALUES (?, ?, ?, ?, ?)
+          `,
+          [product_id, batch_number, mainQty, mainQty, mainQty],
+        );
+
+        console.log("MAIN STOCK INSERT SUCCESS");
+      } else {
+        await connection.query(
+          `
+          UPDATE main_stock
+          SET
+            quantity_in = quantity_in + ?,
+            quantity_out = quantity_out + ?,
+            current_balance = current_balance + ?
+          WHERE stock_id = ?
+          `,
+          [mainQty, mainQty, mainQty, mainStock[0].stock_id],
+        );
+      }
+      
+    } // END LABEL STOCK PROCESS
 
     // ==================================================
     // COMMIT
@@ -550,6 +589,7 @@ const updateProductionOut = async (req, res) => {
         pi.target_quantity,
         pi.production_type,
         pi.filling_id,
+        pi.batch_number,
         p.size
       FROM production_in pi
       LEFT JOIN products p
@@ -570,6 +610,7 @@ const updateProductionOut = async (req, res) => {
     const target = Number(newProduction.target_quantity);
     const production_type = newProduction.production_type;
     const filling_id = newProduction.filling_id;
+    const batch_number = newProduction.batch_number;
     const size = newProduction.size;
 
     const is19L = is19LBottle(size);
@@ -794,6 +835,7 @@ const updateProductionOut = async (req, res) => {
       SET
         prod_in_id = ?,
         production_type = ?,
+        batch_number = ?,
         filling_id = ?,
         product_id = ?,
         product_type = ?,
@@ -807,6 +849,7 @@ const updateProductionOut = async (req, res) => {
       `,
       [
         prod_in_id,
+        batch_number,
         production_type,
         filling_id || null,
         product_id,

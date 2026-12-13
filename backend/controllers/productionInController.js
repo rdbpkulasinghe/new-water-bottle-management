@@ -126,8 +126,31 @@ const createProductionIn = async (req, res) => {
       items,
       product_id,
       target_quantity,
+      batch_number,
     } = req.body;
 
+    // GET BATCH NUMBER MODE FROM DATABASE
+    const [batchSettings] = await connection.query(
+      "SELECT batch_mode FROM batch_number_settings ORDER BY id ASC LIMIT 1",
+    );
+
+    const batchMode = batchSettings[0]?.batch_mode || "DATE";
+
+    let finalBatchNumber = "";
+
+    if (batchMode === "DATE") {
+      finalBatchNumber = String(in_date).replaceAll("-", "");
+    } else if (batchMode === "MANUAL") {
+      finalBatchNumber = String(batch_number || "").trim();
+
+      if (!finalBatchNumber) {
+        await connection.rollback();
+
+        return res.status(400).json({
+          message: "Batch Number is required",
+        });
+      }
+    }
     // =========================
     // BASIC VALIDATION
     // =========================
@@ -251,18 +274,20 @@ const createProductionIn = async (req, res) => {
         production_type,
         filling_id,
         in_date,
+        batch_number,
         shift_id,
         operator_id,
         remarks,
         product_id,
         target_quantity
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
       `,
       [
         production_type,
         production_type === "FILLING" ? filling_id : null,
         in_date,
+        finalBatchNumber,
         shift_id,
         operator_id,
         remarks,
@@ -902,23 +927,23 @@ const updateProductionStatus = async (req, res) => {
     if (status === "COMPLETED") {
       await connection.query(
         `
-        INSERT INTO production_out
-          (
-            prod_in_id,
-            out_date,
-            shift,
-            remarks,
-            created_at
-          )
-        SELECT
-          prod_in_id,
-          NOW(),
-          shift_id,
-          remarks,
-          NOW()
-        FROM production_in
-        WHERE prod_in_id = ?
-        `,
+    INSERT INTO production_out
+      (
+        prod_in_id,
+        batch_number,
+        out_date,
+        remarks,
+        created_at
+      )
+    SELECT
+      prod_in_id,
+      batch_number,
+      in_date,
+      remarks,
+      NOW()
+    FROM production_in
+    WHERE prod_in_id = ?
+    `,
         [id],
       );
     }

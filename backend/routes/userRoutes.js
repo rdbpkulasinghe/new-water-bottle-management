@@ -10,7 +10,14 @@ const {
   updateUsers,
   deleteUsers,
   restoreUsers,
+  createLorryOperator,
+  getLorryOperators,
 } = require("../controllers/userController");
+
+// LORRY OPERATORS
+router.get("/lorry-operators", verifyToken, roleMiddleware("admin"), getLorryOperators);
+
+router.post("/lorry-operators/create", verifyToken, roleMiddleware("admin"), createLorryOperator);
 
 // GET ALL
 router.get("/", getUsers);

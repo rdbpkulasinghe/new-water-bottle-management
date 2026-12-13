@@ -43,6 +43,10 @@ const materialNamesRoutes = require("./routes/materialNamesRoutes");
 const roleRoutes = require("./routes/roleRoutes");
 const paymentRoutes = require("./routes/paymentRoutes");
 const fillingRoutes = require("./routes/fillingRoutes");
+const batchNumberSettingsRoutes = require("./routes/batchNumberSettingsRoutes");
+const lorryRoutes = require("./routes/lorryRoutes");
+const distributionSettingsRoutes = require("./routes/distributionSettingsRoutes");
+
 
 // Base route
 app.get("/", (req, res) => {
@@ -74,7 +78,9 @@ app.use("/api/roles", roleRoutes);
 app.use("/api/dashboard", require("./routes/dashboardRoutes"));
 app.use("/api/payments", paymentRoutes);
 app.use("/api/filling", fillingRoutes);
-// ERROR HANDLING
+app.use("/api/batch-number-settings", batchNumberSettingsRoutes);
+app.use("/api/lorries", lorryRoutes);
+app.use("/api/distribution-settings", distributionSettingsRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ message: "Route not found" });
