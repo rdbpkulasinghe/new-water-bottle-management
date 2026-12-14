@@ -39,105 +39,141 @@ const createRawMaterialIn = async (req, res) => {
   try {
     await connection.beginTransaction();
 
-    const {
-      material_id,
-      supplier_id,
-      in_date,
-      quantity,
-      unit_price,
-      invoice_no,
-    } = req.body;
+    const { in_date, invoice_no, items } = req.body;
 
-    const total_price = Number(quantity) * Number(unit_price);
-
-    // 1. INSERT RAW MATERIAL IN
-    const [result] = await connection.query(
-      `INSERT INTO raw_material_in
-        (material_id, supplier_id, in_date, quantity, unit_price, total_price, invoice_no)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [
-        material_id,
-        supplier_id,
-        in_date,
-        quantity,
-        unit_price,
-        total_price,
-        invoice_no,
-      ],
-    );
-
-    // GET CUSTOMER ID FROM RAW MATERIAL
-    const [materialRows] = await connection.query(
-      `
-  SELECT customer_id
-  FROM raw_material
-  WHERE material_id = ?
-  `,
-      [material_id],
-    );
-
-    const customer_id = materialRows[0]?.customer_id || null;
-
-    // STOCK CHECK
-    const [stock] = await connection.query(
-      `
-  SELECT *
-  FROM raw_material_stock
-  WHERE material_id = ?
-  AND (
-      customer_id = ?
-      OR (customer_id IS NULL AND ? IS NULL)
-  )
-  `,
-      [material_id, customer_id, customer_id],
-    );
-
-    // 3. INSERT OR UPDATE STOCK
-    if (stock.length === 0) {
-      await connection.query(
-        `
-INSERT INTO raw_material_stock
-(
- material_id,
- customer_id,
- total_in_qty,
- total_issue_qty,
- current_balance
-)
-VALUES (?, ?, ?, 0, ?)
-`,
-        [material_id, customer_id, quantity, quantity],
-      );
-    } else {
-      await connection.query(
-        `UPDATE raw_material_stock
-SET 
- total_in_qty = total_in_qty + ?,
- current_balance = current_balance + ?
-WHERE material_id = ?
-AND (
- customer_id = ?
- OR (customer_id IS NULL AND ? IS NULL)
-)`,
-        [quantity, quantity, material_id, customer_id, customer_id],
-      );
+    // 1. VALIDATION
+    if (!in_date || !invoice_no?.trim()) {
+      throw new Error("Date and invoice number are required");
     }
 
+    if (!Array.isArray(items) || items.length === 0) {
+      throw new Error("Please select at least one material");
+    }
+
+    const materialIds = items.map((item) => Number(item.material_id));
+
+    if (
+      materialIds.some((id) => !Number.isInteger(id) || id <= 0) ||
+      new Set(materialIds).size !== materialIds.length
+    ) {
+      throw new Error("Invalid or duplicate material selection");
+    }
+
+    const insertedIds = [];
+
+    // 2. PROCESS EACH MATERIAL
+    for (const item of items) {
+      const { material_id, quantity, unit_price } = item;
+
+      const qty = Number(quantity);
+      const price = Number(unit_price);
+
+      if (
+        !Number.isFinite(qty) ||
+        !Number.isFinite(price) ||
+        qty <= 0 ||
+        price <= 0
+      ) {
+        throw new Error("Invalid quantity or unit price");
+      }
+
+      const total_price = qty * price;
+
+      // 3. GET MATERIAL DETAILS
+      const [materialRows] = await connection.query(
+        `SELECT material_id, customer_id, supplier_id
+         FROM raw_material
+         WHERE material_id = ?`,
+        [material_id],
+      );
+
+      if (materialRows.length === 0) {
+        throw new Error(`Material ${material_id} not found`);
+      }
+
+      const material = materialRows[0];
+      const customer_id = material.customer_id;
+
+      // 4. INSERT RAW MATERIAL IN
+      const [result] = await connection.query(
+        `INSERT INTO raw_material_in
+          (
+            material_id,
+            supplier_id,
+            in_date,
+            quantity,
+            unit_price,
+            total_price,
+            invoice_no
+          )
+          VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [
+          material_id,
+          material.supplier_id,
+          in_date,
+          qty,
+          price,
+          total_price,
+          invoice_no.trim(),
+        ],
+      );
+
+      insertedIds.push(result.insertId);
+
+      // 5. CHECK EXISTING STOCK
+      const [stock] = await connection.query(
+        `SELECT *
+         FROM raw_material_stock
+         WHERE material_id = ?
+         AND customer_id <=> ?
+         FOR UPDATE`,
+        [material_id, customer_id],
+      );
+
+      // 6. INSERT OR UPDATE STOCK
+      if (stock.length === 0) {
+        await connection.query(
+          `INSERT INTO raw_material_stock
+            (
+              material_id,
+              customer_id,
+              total_in_qty,
+              total_issue_qty,
+              current_balance
+            )
+            VALUES (?, ?, ?, 0, ?)`,
+          [material_id, customer_id, qty, qty],
+        );
+      } else {
+        await connection.query(
+          `UPDATE raw_material_stock
+           SET
+             total_in_qty = total_in_qty + ?,
+             current_balance = current_balance + ?
+           WHERE material_id = ?
+           AND customer_id <=> ?`,
+          [qty, qty, material_id, customer_id],
+        );
+      }
+    }
+
+    // 7. COMMIT
     await connection.commit();
 
     res.status(201).json({
       success: true,
-      message: "Material In created successfully",
-      id: result.insertId,
+      message: "Raw materials added successfully",
+      inserted_count: insertedIds.length,
+      ids: insertedIds,
     });
   } catch (error) {
     await connection.rollback();
-    console.log(error);
+
+    console.log("Raw Material In Error:", error);
 
     res.status(500).json({
       success: false,
-      message: "Failed to create material in",
-      error: error.message,
+      message: error.message || "Failed to create material in",
     });
   } finally {
     connection.release();
