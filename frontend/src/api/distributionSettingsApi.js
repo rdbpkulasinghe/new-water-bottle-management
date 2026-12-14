@@ -1,6 +1,6 @@
 import axios from "axios";
 
-const API_URL = "http://localhost:5001/api/distribution-settings";
+const API_URL = "http://localhost:5000/api/distribution-settings";
 
 export const getDistributionSettings = () => {
   return axios.get(API_URL);

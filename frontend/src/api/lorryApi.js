@@ -1,6 +1,6 @@
 import axios from "axios";
 
-const API = "http://localhost:5001/api/lorries";
+const API = "http://localhost:5000/api/lorries";
 
 export const createLorry = (data) => axios.post(`${API}/create`, data);
 
@@ -72,11 +72,10 @@ export const getMyLorryDistributionById = (id, userId) =>
 export const updateMyLorryDistribution = (id, data) =>
   axios.put(`${API}/my-distributions/${id}`, data);
 
-
 export const getMyLorryPayments = (userId) =>
   axios.get(`${API}/my-payments`, {
     params: { user_id: userId },
   });
 
-  export const updateMyLorryPayment = (id, data) =>
+export const updateMyLorryPayment = (id, data) =>
   axios.put(`${API}/my-payments/${id}`, data);
