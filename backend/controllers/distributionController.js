@@ -14,6 +14,7 @@ const getDistributions = async (req, res) => {
         d.customer_id,
         c.customer_name,
         d.distribution_date,
+        d.created_at,
         d.book_invoice_no,
         d.remarks,
         i.invoice_number,
@@ -411,7 +412,7 @@ const createDistribution = async (req, res) => {
     // UPDATE EXISTING INVOICE
     // =================================================
 
-   // await updateInvoice(Number(distribution_id), connection);                                                                          
+    // await updateInvoice(Number(distribution_id), connection);
     // =================================================
     // COMMIT
     // =================================================
