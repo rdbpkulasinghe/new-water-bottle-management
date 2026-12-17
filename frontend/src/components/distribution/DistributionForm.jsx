@@ -14,6 +14,10 @@ import { getDistributionSettings } from "../../api/distributionSettingsApi";
 import { Trash2 } from "lucide-react";
 import Select from "react-select";
 
+import PrintButton from "../../components/print/PrintButton";
+import ThermalInvoice from "../../components/print/ThermalInvoice";
+import "../../components/print/thermalPrint.css";
+
 export default function DistributionForm({
   setIsOpen,
   setRecords,
@@ -47,6 +51,9 @@ export default function DistributionForm({
   const [error, setError] = useState("");
   const [batchWiseStock, setBatchWiseStock] = useState([]);
   const [batchSelectionMode, setBatchSelectionMode] = useState("FIFO");
+
+  const [isSaved, setIsSaved] = useState(false);
+  const [printData, setPrintData] = useState(null);
 
   // =====================================
   // LOAD FINISHED GOODS STOCK
@@ -429,6 +436,7 @@ export default function DistributionForm({
   // =====================================
 
   const handleSubmit = async (e) => {
+    if (isSaved) return;
     e.preventDefault();
 
     setError("");
@@ -466,23 +474,72 @@ export default function DistributionForm({
 
       console.log("DISTRIBUTION PAYLOAD:", data);
 
+      let saveResponse;
+
       if (editing) {
-        await updateDistribution(editing.distribution_id, data);
+        saveResponse = await updateDistribution(editing.distribution_id, data);
       } else {
-        await createDistribution(data);
+        saveResponse = await createDistribution(data);
       }
 
+      // GET UPDATED DISTRIBUTIONS
       const response = await getDistributions();
 
       setRecords(response.data);
 
-      setIsOpen(false);
+      // GET SAVED DISTRIBUTION ID
+      const savedDistributionId =
+        editing?.distribution_id || saveResponse.data?.distribution_id;
+
+      // FIND SAVED DISTRIBUTION
+      const savedRecord = response.data.find(
+        (r) => String(r.distribution_id) === String(savedDistributionId),
+      );
+
+      if (!savedRecord) {
+        throw new Error("Saved distribution not found");
+      }
+
+      // PREPARE INVOICE USING SAVED DATA
+      setPrintData({
+        invoiceNo:
+          savedRecord.invoice_number || savedRecord.book_invoice_no || "",
+
+        created_at: savedRecord.created_at,
+
+        customer: savedRecord.customer_name || "",
+
+        items: savedRecord.items.map((item) => ({
+          name: item.product_name || "Product",
+          size: item.size || "",
+          quantity: Number(item.quantity) || 0,
+          unit_price: Number(item.unit_price) || 0,
+        })),
+
+        total: Number(savedRecord.total) || 0,
+      });
+
+      setIsSaved(true);
+
+      // Modal eka close karanna epa
+      // setIsOpen(false) remove karanna
     } catch (err) {
       console.log(err);
 
       setError(err.response?.data?.message || "Server Error");
     }
   };
+
+  // =====================================
+  // TOTAL CALCULATIONS
+  // =====================================
+
+  const grandTotal = items.reduce((total, item) => {
+    const quantity = Number(item.quantity) || 0;
+    const unitPrice = Number(item.unit_price) || 0;
+
+    return total + quantity * unitPrice;
+  }, 0);
 
   // =====================================
   // RETURN
@@ -1127,6 +1184,24 @@ export default function DistributionForm({
                         </p>
                       )}
                     </div>
+                    {/* ITEM TOTAL */}
+
+                    <div className="mt-4 flex justify-between items-center rounded-lg bg-blue-50 border border-blue-200 px-4 py-3">
+                      <span className="text-sm font-medium text-gray-700">
+                        Item Total
+                      </span>
+
+                      <span className="text-lg font-bold text-blue-700">
+                        Rs.{" "}
+                        {(
+                          (Number(item.quantity) || 0) *
+                          (Number(item.unit_price) || 0)
+                        ).toLocaleString("en-LK", {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })}
+                      </span>
+                    </div>
                   </div>
                 </div>
               );
@@ -1143,6 +1218,28 @@ export default function DistributionForm({
             <span className="text-lg">+</span>
             Add Another Product
           </button>
+
+          {/* GRAND TOTAL */}
+
+          <div className="mt-6 rounded-xl border-2 border-green-200 bg-green-50 p-5">
+            <div className="flex justify-between items-center">
+              <div>
+                <h3 className="text-lg font-bold text-gray-800">Grand Total</h3>
+
+                <p className="text-sm text-gray-500">
+                  Total of all distribution items
+                </p>
+              </div>
+
+              <span className="text-2xl font-bold text-green-700">
+                Rs.{" "}
+                {grandTotal.toLocaleString("en-LK", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}
+              </span>
+            </div>
+          </div>
 
           {/* REMARKS */}
 
@@ -1163,21 +1260,42 @@ export default function DistributionForm({
 
           {/* FOOTER */}
 
-          <div className="mt-7 flex flex-col-reverse gap-3 border-t pt-5 sm:flex-row sm:justify-end">
+          {/* FOOTER */}
+
+          <div className="mt-7 flex flex-col-reverse gap-3 border-t pt-5 sm:flex-row sm:justify-between">
             <button
               type="button"
               onClick={() => setIsOpen(false)}
-              className="rounded-lg border border-gray-300 bg-white px-6 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
+              className="rounded-lg border border-gray-300 bg-white px-6 py-2.5 text-sm font-medium text-gray-700"
             >
-              Cancel
+              Close
             </button>
 
-            <button
-              type="submit"
-              className="rounded-lg bg-blue-600 px-7 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-300"
-            >
-              {editing ? "Update Distribution" : "Save Distribution"}
-            </button>
+            <div className="flex gap-3">
+              {/* PRINT BUTTON */}
+
+              <PrintButton disabled={!isSaved || !printData} />
+
+              {printData && <ThermalInvoice {...printData} />}
+
+              {/* SAVE BUTTON */}
+
+              <button
+                type="submit"
+                disabled={isSaved}
+                className={`rounded-lg px-7 py-2.5 text-sm font-semibold text-white ${
+                  isSaved
+                    ? "bg-gray-400 cursor-not-allowed"
+                    : "bg-blue-600 hover:bg-blue-700"
+                }`}
+              >
+                {isSaved
+                  ? "✓ Saved"
+                  : editing
+                    ? "Update Distribution"
+                    : "Save Distribution"}
+              </button>
+            </div>
           </div>
         </form>
       </div>

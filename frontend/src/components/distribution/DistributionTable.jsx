@@ -1,4 +1,8 @@
 import DistributionInvoicePDF from "./DistributionInvoicePDF";
+import PrintButton from "../../components/print/PrintButton";
+import ThermalInvoice from "../../components/print/ThermalInvoice";
+import "../../components/print/thermalPrint.css";
+import { useState, useEffect } from "react";
 
 export default function DistributionTable({
   records,
@@ -31,6 +35,37 @@ export default function DistributionTable({
     return null;
   };
 
+  const [printData, setPrintData] = useState(null);
+
+  // PRINT SAVED DISTRIBUTION
+  const handlePrint = (r) => {
+    setPrintData({
+      invoiceNo: r.invoice_number || r.book_invoice_no || "",
+      created_at: r.created_at,
+      customer: r.customer_name || "",
+
+      items: r.items.map((item) => ({
+        name: item.product_name || "Product",
+        size: item.size || "",
+        quantity: Number(item.quantity) || 0,
+        unit_price: Number(item.unit_price) || 0,
+      })),
+
+      total: Number(r.total) || 0,
+    });
+  };
+
+  // PRINT AFTER DATA LOADS
+  useEffect(() => {
+    if (!printData) return;
+
+    const timer = setTimeout(() => {
+      window.print();
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [printData]);
+
   return (
     <div className="space-y-6">
       {records.map((r) => (
@@ -61,6 +96,13 @@ export default function DistributionTable({
             </div>
 
             <div className="flex gap-2">
+              {/* PRINT BUTTON */}
+
+              <PrintButton
+                label="Print Invoice"
+                onClick={() => handlePrint(r)}
+              />
+
               <DistributionInvoicePDF record={r} />
 
               <button
@@ -172,6 +214,8 @@ export default function DistributionTable({
           </div>
         </div>
       ))}
+      {/* THERMAL INVOICE - OUTSIDE MAP */}
+      {printData && <ThermalInvoice {...printData} />}
     </div>
   );
 }
