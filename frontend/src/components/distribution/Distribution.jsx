@@ -232,13 +232,13 @@ export default function Distribution() {
         />
       )}
       {/* DISTRIBUTION DAMAGE FORM */}
-{isDamageOpen && (
-  <DistributionDamageForm
-    records={records}
-    onClose={() => setIsDamageOpen(false)}
-    reload={loadAll}
-  />
-)}
+      {isDamageOpen && (
+        <DistributionDamageForm
+          records={records}
+          onClose={() => setIsDamageOpen(false)}
+          reload={loadAll}
+        />
+      )}
 
       {/* LORRY LOADING FORM */}
       {isLorryLoadingOpen && (

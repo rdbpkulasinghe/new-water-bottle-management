@@ -4,16 +4,13 @@ import api from "./axios";
 export const getDamage = () => api.get("/damage");
 
 // CREATE DAMAGE
-export const createDamage = (data) =>
-  api.post("/damage", data);
+export const createDamage = (data) => api.post("/damage", data);
 
 // UPDATE DAMAGE
-export const updateDamage = (id, data) =>
-  api.put(`/damage/${id}`, data);
+export const updateDamage = (id, data) => api.put(`/damage/${id}`, data);
 
 // DELETE DAMAGE
-export const deleteDamage = (id) =>
-  api.delete(`/damage/${id}`);
+export const deleteDamage = (id) => api.delete(`/damage/${id}`);
 
 // GET DAMAGE BY PRODUCTION IN ID
 export const getDamageByProductionIn = (prodInId) =>
@@ -25,5 +22,5 @@ export const updateDamageReplacementStatus = (id, status) =>
     replacement_status: status,
   });
 
-  export const createDistributionDamage = (data) =>
+export const createDistributionDamage = (data) =>
   api.post("/damage/distribution", data);
