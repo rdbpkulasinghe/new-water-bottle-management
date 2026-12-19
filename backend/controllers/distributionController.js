@@ -442,50 +442,56 @@ const createDistribution = async (req, res) => {
 // =====================================================
 // GET FINISHED GOODS STOCK
 // =====================================================
-
 const getFinishedGoodsStock = async (req, res) => {
   try {
     const [rows] = await db.query(`
+      SELECT
+        stock_id,
+        product_id,
+        current_balance,
+        NULL AS customer_id,
+        NULL AS filling_id,
+        batch_number,
+        product_name,
+        size,
+        'COMPANY' AS owner_type,
+        'Company' AS owner_name
+      FROM main_stock
+      INNER JOIN products USING (product_id)
+      WHERE current_balance > 0
+
+      UNION ALL
+
       SELECT
         fgs.stock_id,
         fgs.product_id,
         fgs.current_balance,
         fgs.customer_id,
         fgs.filling_id,
-
+        fgs.batch_number,
         p.product_name,
         p.size,
 
         CASE
-          WHEN fgs.filling_id IS NOT NULL
-            THEN 'FILLING'
-          WHEN fgs.customer_id IS NULL
-            THEN 'COMPANY'
+          WHEN fgs.filling_id IS NOT NULL THEN 'FILLING'
+          WHEN fgs.customer_id IS NULL THEN 'COMPANY'
           ELSE 'CUSTOMER'
         END AS owner_type,
 
         CASE
-          WHEN fgs.filling_id IS NOT NULL
-            THEN 'Filling'
-          WHEN fgs.customer_id IS NULL
-            THEN 'Company'
+          WHEN fgs.filling_id IS NOT NULL THEN 'Filling'
+          WHEN fgs.customer_id IS NULL THEN 'Company'
           ELSE c.customer_name
         END AS owner_name
 
       FROM finished_goods_stock fgs
-
       INNER JOIN products p
         ON fgs.product_id = p.product_id
-
       LEFT JOIN customer c
         ON fgs.customer_id = c.customer_id
-
       WHERE fgs.current_balance > 0
 
-      ORDER BY
-        fgs.filling_id,
-        p.product_name,
-        p.size
+      ORDER BY product_name, size
     `);
 
     res.json(rows);
