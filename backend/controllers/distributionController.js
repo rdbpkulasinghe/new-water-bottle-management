@@ -16,6 +16,7 @@ const getDistributions = async (req, res) => {
         d.distribution_date,
         d.created_at,
         d.book_invoice_no,
+        d.payment_method,
         d.remarks,
         i.invoice_number,
         i.invoice_id,
@@ -133,13 +134,23 @@ const createDistribution = async (req, res) => {
   try {
     await connection.beginTransaction();
 
-    const { customer_id, distribution_date, book_invoice_no, remarks, items } =
-      req.body;
+    const {
+      customer_id,
+      distribution_date,
+      book_invoice_no,
+      payment_method = "Cash",
+      remarks,
+      items,
+    } = req.body;
 
     // =================================================
     // VALIDATE ITEMS
     // =================================================
+    const allowedMethods = ["Cash", "Credit", "Cheque", "Bank"];
 
+    if (!allowedMethods.includes(payment_method)) {
+      throw new Error("Invalid payment method");
+    }
     if (!Array.isArray(items) || items.length === 0) {
       throw new Error("At least one distribution item is required");
     }
@@ -155,12 +166,19 @@ const createDistribution = async (req, res) => {
         customer_id,
         distribution_date,
         book_invoice_no,
+        payment_method,
         remarks,
         is_active
       )
-      VALUES (?, ?, ?, ?, 1)
+      VALUES (?, ?, ?, ?, ?, 1)
       `,
-      [customer_id, distribution_date, book_invoice_no, remarks],
+      [
+        customer_id,
+        distribution_date,
+        book_invoice_no,
+        payment_method,
+        remarks,
+      ],
     );
 
     const distribution_id = result.insertId;
@@ -862,12 +880,23 @@ const updateDistribution = async (req, res) => {
 
     const { id } = req.params;
 
-    const { customer_id, distribution_date, book_invoice_no, remarks, items } =
-      req.body;
+    const {
+      customer_id,
+      distribution_date,
+      book_invoice_no,
+      payment_method = "CASH",
+      remarks,
+      items,
+    } = req.body;
 
     // =================================================
     // VALIDATE ITEMS
     // =================================================
+    const allowedMethods = ["Cash", "Credit", "Cheque", "Bank"];
+
+    if (!allowedMethods.includes(payment_method)) {
+      throw new Error("Invalid payment method");
+    }
 
     if (!Array.isArray(items) || items.length === 0) {
       throw new Error("At least one distribution item is required");
@@ -955,11 +984,19 @@ const updateDistribution = async (req, res) => {
         customer_id = ?,
         distribution_date = ?,
         book_invoice_no = ?,
+        payment_method = ?,
         remarks = ?
 
       WHERE distribution_id = ?
       `,
-      [customer_id, distribution_date, book_invoice_no, remarks, id],
+      [
+        customer_id,
+        distribution_date,
+        book_invoice_no,
+        payment_method,
+        remarks,
+        id,
+      ],
     );
 
     // =================================================
