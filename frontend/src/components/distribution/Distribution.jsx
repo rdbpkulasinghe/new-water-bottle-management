@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Truck } from "lucide-react";
 
 import DistributionForm from "./DistributionForm";
 import DistributionTable from "./DistributionTable";
@@ -110,37 +111,45 @@ export default function Distribution() {
   return (
     <div>
       {/* HEADER */}
-      <div className="flex justify-between items-center mb-5">
+
+      <div className="flex flex-col lg:flex-row lg:justify-between lg:items-center gap-4 mb-5">
+        {/* Title */}
         <h1 className="text-xl font-bold">Distribution</h1>
 
-        <div className="flex gap-3">
+        {/* Actions */}
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 sm:gap-3">
+          {/* Month Filter */}
           <input
             type="month"
             value={selectedMonth}
             onChange={(e) => setSelectedMonth(e.target.value)}
-            className="border p-2 rounded"
+            className="border p-2 rounded w-full sm:w-auto min-w-0"
           />
 
+          {/* Export Excel */}
           <button
             onClick={() => exportDistributionReport(selectedMonth)}
-            className="bg-green-600 text-white px-4 py-2 rounded"
+            className="bg-green-600 hover:bg-green-700 text-white px-3 sm:px-4 py-2 rounded text-sm sm:text-base whitespace-nowrap"
           >
             Export Excel
           </button>
+
+          {/* Load to Lorry */}
           <button
             onClick={() => setIsLorryLoadingOpen(true)}
-            className="bg-green-700 hover:bg-green-800 text-white px-4 py-2 rounded"
+            className="bg-green-700 hover:bg-green-800 text-white px-3 sm:px-4 py-2 rounded flex items-center justify-center gap-2 text-sm sm:text-base whitespace-nowrap"
           >
-            <span className="mr-2">🚚</span>
+            <Truck size={18} />
             Load to Lorry
           </button>
 
+          {/* Add Distribution */}
           <button
             onClick={() => {
               setEditing(null);
               setIsOpen(true);
             }}
-            className="bg-blue-900 text-white px-4 py-2 rounded"
+            className="bg-blue-900 hover:bg-blue-800 text-white px-3 sm:px-4 py-2 rounded text-sm sm:text-base whitespace-nowrap"
           >
             + Add Distribution
           </button>

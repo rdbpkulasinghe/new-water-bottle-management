@@ -44,6 +44,8 @@ export default function DistributionTable({
       created_at: r.created_at,
       customer: r.customer_name || "",
 
+      payment_method: r.payment_method,
+
       items: r.items.map((item) => ({
         name: item.product_name || "Product",
         size: item.size || "",
@@ -92,6 +94,9 @@ export default function DistributionTable({
 
               <p className="text-sm text-blue-700 font-medium">
                 Book Invoice : {r.book_invoice_no || "-"}
+              </p>
+              <p className="text-sm text-black font-medium">
+                {r.payment_method}
               </p>
             </div>
 

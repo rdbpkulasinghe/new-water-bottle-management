@@ -29,6 +29,7 @@ export default function DistributionForm({
     customer_id: "",
     distribution_date: "",
     book_invoice_no: "",
+    payment_method: "Cash",
     remarks: "",
   });
 
@@ -1247,6 +1248,23 @@ export default function DistributionForm({
                 })}
               </span>
             </div>
+          </div>
+
+          <div className="mt-6">
+            <label className="block text-sm font-medium mb-1">
+              Payment Method
+            </label>
+
+            <select
+              name="payment_method"
+              value={formData.payment_method}
+              onChange={handleChange}
+              className="w-full border rounded-lg px-3 py-2"
+            >
+              <option value="Cash">Cash</option>
+              <option value="Cheque">Cheque</option>
+              <option value="Bank">Bank</option>
+            </select>
           </div>
 
           {/* REMARKS */}
