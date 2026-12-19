@@ -125,7 +125,7 @@ ON rms.customer_id = c.customer_id
 
 
 WHERE rm.is_active = 1
-AND rms.current_balance > 
+AND rms.current_balance > 0
 
 
 GROUP BY
