@@ -4,6 +4,7 @@ import { Truck } from "lucide-react";
 import DistributionForm from "./DistributionForm";
 import DistributionTable from "./DistributionTable";
 import LorryLoadingForm from "../lorry/LorryLoadingForm";
+import DistributionDamageForm from "../damage/DistributionDamageForm";
 
 import {
   getDistributions,
@@ -19,6 +20,7 @@ export default function Distribution() {
   const [records, setRecords] = useState([]);
   const [customers, setCustomers] = useState([]);
   const [products, setProducts] = useState([]);
+  const [isDamageOpen, setIsDamageOpen] = useState(false);
 
   const [selectedMonth, setSelectedMonth] = useState(
     new Date().toISOString().slice(0, 7),
@@ -136,6 +138,12 @@ export default function Distribution() {
 
           {/* Load to Lorry */}
           <button
+            onClick={() => setIsDamageOpen(true)}
+            className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded"
+          >
+            + Add Damage
+          </button>
+          <button
             onClick={() => setIsLorryLoadingOpen(true)}
             className="bg-green-700 hover:bg-green-800 text-white px-3 sm:px-4 py-2 rounded flex items-center justify-center gap-2 text-sm sm:text-base whitespace-nowrap"
           >
@@ -223,6 +231,14 @@ export default function Distribution() {
           reload={loadAll}
         />
       )}
+      {/* DISTRIBUTION DAMAGE FORM */}
+{isDamageOpen && (
+  <DistributionDamageForm
+    records={records}
+    onClose={() => setIsDamageOpen(false)}
+    reload={loadAll}
+  />
+)}
 
       {/* LORRY LOADING FORM */}
       {isLorryLoadingOpen && (

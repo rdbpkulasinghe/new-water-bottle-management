@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 import ProductionOutForm from "./ProductionOutForm";
 import ProductionOutTable from "./ProductionOutTable";
-
+import DamageForm from "../damage/DamageForm";
 import {
   getProductionOut,
   deleteProductionOut,
@@ -10,14 +10,19 @@ import {
 } from "../../api/productionOutApi";
 
 import { getProductionIn } from "../../api/productionApi";
+import { getCustomers } from "../../api/customerApi";
+import { getProductionMaterials } from "../../api/rawMaterialStockApi";
 
 import Pagination from "../Pagination";
 
 export default function ProductionOut() {
   const [records, setRecords] = useState([]);
   const [productions, setProductions] = useState([]);
+  const [customers, setCustomers] = useState([]);
+  const [materials, setMaterials] = useState([]);
 
   const [isOpen, setIsOpen] = useState(false);
+  const [isDamageOpen, setIsDamageOpen] = useState(false);
   const [editingRecord, setEditingRecord] = useState(null);
 
   const [selectedMonth, setSelectedMonth] = useState(
@@ -33,6 +38,8 @@ export default function ProductionOut() {
   useEffect(() => {
     loadProductionOut();
     loadProductionIn();
+    loadCustomers();
+    loadMaterials();
   }, []);
 
   const loadProductionIn = async () => {
@@ -41,6 +48,24 @@ export default function ProductionOut() {
       setProductions(res.data);
     } catch (err) {
       console.log(err);
+    }
+  };
+  const loadCustomers = async () => {
+    try {
+      const res = await getCustomers();
+      setCustomers(res.data);
+    } catch (err) {
+      console.log(err);
+    }
+  };
+
+  const loadMaterials = async () => {
+    try {
+      const res = await getProductionMaterials();
+      console.log("PRODUCTION MATERIALS:", res.data);
+      setMaterials(res.data);
+    } catch (err) {
+      console.log("MATERIAL ERROR:", err);
     }
   };
 
@@ -120,6 +145,12 @@ export default function ProductionOut() {
           >
             Export Excel
           </button>
+          <button
+            onClick={() => setIsDamageOpen(true)}
+            className="bg-red-600 text-white px-4 py-2 rounded"
+          >
+            + Add Damage
+          </button>
 
           <button
             onClick={() => {
@@ -165,6 +196,14 @@ export default function ProductionOut() {
           productionOutRecords={records}
           editingRecord={editingRecord}
           setEditingRecord={setEditingRecord}
+        />
+      )}
+      {isDamageOpen && (
+        <DamageForm
+          setIsDamageOpen={setIsDamageOpen}
+          productions={productions}
+          customers={customers}
+          materials={materials}
         />
       )}
     </div>

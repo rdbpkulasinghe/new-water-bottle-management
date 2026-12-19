@@ -1,22 +1,29 @@
 import { useState } from "react";
 import { createDamage } from "../../api/damageApi";
+import { getProductionDamageMaterials } from "../../api/rawMaterialStockApi";
 
-export default function DamageForm({ setIsDamageOpen, productions = [] }) {
+export default function DamageForm({
+  setIsDamageOpen,
+  productions = [],
+  customers = [],
+  materials = [],
+}) {
   const [formData, setFormData] = useState({
     prod_in_id: "",
     damage_stage: "",
     damage_reason: "",
     other_damage_reason: "",
+    owner_type: "Company",
+    customer_id: "",
+    material_id: "",
     quantity: "",
     damage_action: "",
     remarks: "",
+    replacement_status: "Pending",
   });
 
   const [error, setError] = useState("");
-
-  // =====================================================
-  // DAMAGE REASONS
-  // =====================================================
+  const [damageMaterials, setDamageMaterials] = useState([]);
 
   const fillingReasons = [
     "Filling machine damage",
@@ -40,10 +47,6 @@ export default function DamageForm({ setIsDamageOpen, productions = [] }) {
     "Other",
   ];
 
-  // =====================================================
-  // GET REASONS
-  // =====================================================
-
   const getDamageReasons = () => {
     if (formData.damage_stage === "Filling") {
       return fillingReasons;
@@ -56,9 +59,20 @@ export default function DamageForm({ setIsDamageOpen, productions = [] }) {
     return [];
   };
 
-  // =====================================================
-  // CHANGE
-  // =====================================================
+  const loadDamageMaterials = async (prodInId) => {
+    try {
+      if (!prodInId) {
+        setDamageMaterials([]);
+        return;
+      }
+
+      const res = await getProductionDamageMaterials(prodInId);
+      setDamageMaterials(res.data);
+    } catch (error) {
+      console.error("Failed to load damage materials:", error);
+      setDamageMaterials([]);
+    }
+  };
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -70,10 +84,6 @@ export default function DamageForm({ setIsDamageOpen, productions = [] }) {
 
     setError("");
   };
-
-  // =====================================================
-  // DAMAGE STAGE CHANGE
-  // =====================================================
 
   const handleStageChange = (e) => {
     const value = e.target.value;
@@ -88,10 +98,6 @@ export default function DamageForm({ setIsDamageOpen, productions = [] }) {
     setError("");
   };
 
-  // =====================================================
-  // DAMAGE REASON CHANGE
-  // =====================================================
-
   const handleReasonChange = (e) => {
     const value = e.target.value;
 
@@ -104,9 +110,18 @@ export default function DamageForm({ setIsDamageOpen, productions = [] }) {
     setError("");
   };
 
-  // =====================================================
-  // SUBMIT
-  // =====================================================
+  const handleOwnerChange = (e) => {
+    const value = e.target.value;
+
+    setFormData((prev) => ({
+      ...prev,
+      owner_type: value,
+      customer_id: "",
+      material_id: "",
+    }));
+
+    setError("");
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -134,10 +149,21 @@ export default function DamageForm({ setIsDamageOpen, productions = [] }) {
       return;
     }
 
+    if (formData.owner_type === "Customer" && !formData.customer_id) {
+      setError("Please select Customer.");
+      return;
+    }
+
+    if (!formData.material_id) {
+      setError("Please select damaged material.");
+      return;
+    }
+
     if (!formData.quantity || Number(formData.quantity) <= 0) {
       setError("Quantity must be greater than 0.");
       return;
     }
+
     if (!formData.damage_action) {
       setError("Please select damage action.");
       return;
@@ -152,8 +178,15 @@ export default function DamageForm({ setIsDamageOpen, productions = [] }) {
       prod_in_id: Number(formData.prod_in_id),
       damage_stage: formData.damage_stage,
       damage_reason: finalDamageReason,
+      owner_type: formData.owner_type,
+      customer_id:
+        formData.owner_type === "Customer"
+          ? Number(formData.customer_id)
+          : null,
+      material_id: Number(formData.material_id),
       quantity: Number(formData.quantity),
       damage_action: Number(formData.damage_action),
+      replacement_status: formData.replacement_status,
       remarks: formData.remarks.trim(),
     };
 
@@ -179,16 +212,10 @@ export default function DamageForm({ setIsDamageOpen, productions = [] }) {
     }
   };
 
-  // =====================================================
-  // UI
-  // =====================================================
-
   return (
     <div className="fixed inset-0 bg-black/40 flex justify-center items-center p-4 z-50">
       <div className="bg-white p-6 rounded-xl w-full max-w-[450px] max-h-[90vh] overflow-y-auto">
         <h2 className="text-xl font-bold mb-5">Add Damage</h2>
-
-        {/* ERROR */}
 
         {error && (
           <div className="bg-red-100 text-red-700 p-2 rounded mb-4">
@@ -197,10 +224,7 @@ export default function DamageForm({ setIsDamageOpen, productions = [] }) {
         )}
 
         <form onSubmit={handleSubmit} className="space-y-3">
-          {/* =================================================
-              PRODUCTION IN
-          ================================================= */}
-
+          {/* PRODUCTION IN */}
           <div>
             <label className="block text-sm font-medium mb-1">
               Production IN *
@@ -209,7 +233,18 @@ export default function DamageForm({ setIsDamageOpen, productions = [] }) {
             <select
               name="prod_in_id"
               value={formData.prod_in_id}
-              onChange={handleChange}
+              onChange={(e) => {
+                const value = e.target.value;
+
+                setFormData((prev) => ({
+                  ...prev,
+                  prod_in_id: value,
+                  material_id: "",
+                }));
+
+                loadDamageMaterials(value);
+                setError("");
+              }}
               className="w-full border p-2 rounded"
             >
               <option value="">Select Production IN</option>
@@ -218,19 +253,14 @@ export default function DamageForm({ setIsDamageOpen, productions = [] }) {
                 .filter((p) => p.status !== "COMPLETED")
                 .map((p) => (
                   <option key={p.prod_in_id} value={p.prod_in_id}>
-                    #{p.prod_in_id}
-                    {" | "}
-                    Target: {p.target_quantity}
+                    #{p.prod_in_id} | Target: {p.target_quantity}
                     {p.size ? ` | ${p.size}` : ""}
                   </option>
                 ))}
             </select>
           </div>
 
-          {/* =================================================
-              DAMAGE STAGE
-          ================================================= */}
-
+          {/* DAMAGE STAGE */}
           <div>
             <label className="block text-sm font-medium mb-1">
               Damage Stage *
@@ -243,17 +273,12 @@ export default function DamageForm({ setIsDamageOpen, productions = [] }) {
               className="w-full border p-2 rounded"
             >
               <option value="">Select Damage Stage</option>
-
               <option value="Filling">Filling</option>
-
               <option value="Labelling">Labelling</option>
             </select>
           </div>
 
-          {/* =================================================
-              DAMAGE REASON
-          ================================================= */}
-
+          {/* DAMAGE REASON */}
           <div>
             <label className="block text-sm font-medium mb-1">
               Damage Reason *
@@ -280,10 +305,7 @@ export default function DamageForm({ setIsDamageOpen, productions = [] }) {
             </select>
           </div>
 
-          {/* =================================================
-              OTHER DAMAGE REASON
-          ================================================= */}
-
+          {/* OTHER REASON */}
           {formData.damage_reason === "Other" && (
             <div>
               <label className="block text-sm font-medium mb-1">
@@ -301,10 +323,105 @@ export default function DamageForm({ setIsDamageOpen, productions = [] }) {
             </div>
           )}
 
-          {/* =================================================
-              QUANTITY
-          ================================================= */}
+          {/* OWNER TYPE */}
+          <div>
+            <label className="block text-sm font-medium mb-1">
+              Stock Owner *
+            </label>
 
+            <select
+              name="owner_type"
+              value={formData.owner_type}
+              onChange={handleOwnerChange}
+              className="w-full border p-2 rounded"
+            >
+              <option value="Company">Company</option>
+              <option value="Customer">Customer</option>
+            </select>
+          </div>
+
+          {/* CUSTOMER */}
+          {formData.owner_type === "Customer" && (
+            <div>
+              <label className="block text-sm font-medium mb-1">
+                Customer *
+              </label>
+
+              <select
+                name="customer_id"
+                value={formData.customer_id}
+                onChange={handleChange}
+                className="w-full border p-2 rounded"
+              >
+                <option value="">Select Customer</option>
+
+                {[
+                  ...new Map(
+                    damageMaterials
+                      .filter(
+                        (material) =>
+                          material.owner_type === "customer" &&
+                          Number(material.current_balance) > 0,
+                      )
+                      .map((material) => [
+                        Number(material.customer_id),
+                        customers.find(
+                          (customer) =>
+                            Number(customer.customer_id) ===
+                            Number(material.customer_id),
+                        ),
+                      ])
+                      .filter(([, customer]) => customer),
+                  ).values(),
+                ].map((customer) => (
+                  <option
+                    key={customer.customer_id}
+                    value={customer.customer_id}
+                  >
+                    {customer.customer_name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {/* DAMAGED MATERIAL */}
+          <div>
+            <label className="block text-sm font-medium mb-1">
+              Damaged Material *
+            </label>
+
+            <select
+              name="material_id"
+              value={formData.material_id}
+              onChange={handleChange}
+              className="w-full border p-2 rounded"
+            >
+              <option value="">Select Damaged Material</option>
+
+              {damageMaterials
+                .filter((material) =>
+                  formData.owner_type === "Company"
+                    ? material.owner_type === "company" &&
+                      Number(material.current_balance) > 0
+                    : material.owner_type === "customer" &&
+                      Number(material.customer_id) ===
+                        Number(formData.customer_id) &&
+                      Number(material.current_balance) > 0,
+                )
+                .map((material) => (
+                  <option
+                    key={material.material_id}
+                    value={material.material_id}
+                  >
+                    {material.material_name} | {material.size_name} | Balance:{" "}
+                    {material.current_balance}
+                  </option>
+                ))}
+            </select>
+          </div>
+
+          {/* QUANTITY */}
           <div>
             <label className="block text-sm font-medium mb-1">Quantity *</label>
 
@@ -319,6 +436,7 @@ export default function DamageForm({ setIsDamageOpen, productions = [] }) {
             />
           </div>
 
+          {/* DAMAGE ACTION */}
           <div>
             <label className="block text-sm font-medium mb-1">
               Damage Action *
@@ -336,11 +454,25 @@ export default function DamageForm({ setIsDamageOpen, productions = [] }) {
               <option value="3">Write Off / Dispose</option>
             </select>
           </div>
+          {/* REPLACEMENT STATUS */}
+          <div>
+            <label className="block text-sm font-medium mb-1">
+              Replacement Status *
+            </label>
 
-          {/* =================================================
-              REMARKS
-          ================================================= */}
+            <select
+              name="replacement_status"
+              value={formData.replacement_status}
+              onChange={handleChange}
+              className="w-full border p-2 rounded"
+            >
+              <option value="Pending">Pending</option>
+              <option value="Done">Replacement Done</option>
+              <option value="Not Done">Replacement Not Done</option>
+            </select>
+          </div>
 
+          {/* REMARKS */}
           <div>
             <label className="block text-sm font-medium mb-1">Remarks</label>
 
@@ -354,10 +486,7 @@ export default function DamageForm({ setIsDamageOpen, productions = [] }) {
             />
           </div>
 
-          {/* =================================================
-              BUTTONS
-          ================================================= */}
-
+          {/* BUTTONS */}
           <div className="flex justify-end gap-3 mt-4">
             <button
               type="button"
