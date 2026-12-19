@@ -1,13 +1,14 @@
-import axios from "axios";
 
-const API_URL = "http://localhost:5000/api/distribution-settings";
+import api from "./axios";
 
+// GET DISTRIBUTION SETTINGS
 export const getDistributionSettings = () => {
-  return axios.get(API_URL);
+  return api.get("/distribution-settings");
 };
 
+// UPDATE DISTRIBUTION SETTINGS
 export const updateDistributionSettings = (mode) => {
-  return axios.put(API_URL, {
+  return api.put("/distribution-settings", {
     batch_selection_mode: mode,
   });
 };

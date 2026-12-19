@@ -73,6 +73,9 @@ export default function ProductionForm({ setIsOpen, refresh }) {
       const stockRes = await getProductionMaterials();
       const userRes = await getUsers();
       const fillingData = await getFillings();
+      console.log("PRODUCTION MATERIAL API:", stockRes.data);
+
+      console.log("PRODUCTION MATERIAL API:", stockRes.data);
 
       setShifts(Array.isArray(shiftRes.data) ? shiftRes.data : []);
       setMaterials(Array.isArray(stockRes.data) ? stockRes.data : []);
@@ -88,11 +91,15 @@ export default function ProductionForm({ setIsOpen, refresh }) {
     } catch (err) {
       console.error("Load data error:", err);
     }
+      
   };
 
   const loadProducts = async () => {
     try {
       const res = await getProducts();
+
+      console.log("PRODUCT API:", res.data);
+      console.log("PRODUCT API:", res.data);
 
       setProducts(Array.isArray(res.data) ? res.data : []);
     } catch (err) {
@@ -282,31 +289,44 @@ export default function ProductionForm({ setIsOpen, refresh }) {
   // =========================
 
   const materialMatchesProduct = (material) => {
+    const typeName = String(material.material_type_name || "")
+      .toLowerCase()
+      .trim();
+
     // Never show labels
-    if (material.material_type_name?.toLowerCase().includes("label")) {
+    if (typeName.includes("label")) {
       return false;
     }
 
-    // FILLING mode
+    const normalizeSize = (size) => {
+      const value = String(size || "")
+        .toLowerCase()
+        .replace(/\s+/g, "")
+        .replace(/litres?|liters?/g, "l")
+        .replace(/millilitres?|milliliters?/g, "ml");
+
+      const match = value.match(/^(\d+(?:\.\d+)?)(ml|l)/);
+
+      return match ? `${match[1]}${match[2]}` : "";
+    };
+
+    // FILLING MODE
     if (formData.production_type === "FILLING") {
-      const materialSize = material.size_name
-        ?.toLowerCase()
-        .replace(/\s+/g, "");
+      const materialSize = normalizeSize(material.size_name);
 
-      // Only 19L materials
-      if (!materialSize?.includes("19l")) {
-        return false;
-      }
+      if (materialSize !== "19l") return false;
 
-      // Don't show Bottle materials
-      if (material.material_type_name?.toLowerCase() === "bottle type") {
-        return false;
-      }
+      // Hide bottles in filling mode
+      if (typeName.includes("bottle")) return false;
 
       return true;
     }
 
-    // NORMAL mode
+    // NORMAL MODE - ONLY BOTTLES
+    if (!typeName.includes("bottle")) {
+      return false;
+    }
+
     if (!formData.product_id) {
       return true;
     }
@@ -317,15 +337,37 @@ export default function ProductionForm({ setIsOpen, refresh }) {
       return true;
     }
 
-    const materialSize = material.size_name
-      ?.toLowerCase()
-      .replace(/\s+/g, "")
-      .match(/^\d+(?:\.\d+)?(?:ml|l)/)?.[0];
+    // Check possible product size fields
+    const productSize = normalizeSize(
+      selectedProduct.size ||
+        selectedProduct.product_size ||
+        selectedProduct.size_name,
+    );
 
-    const productSize = selectedProduct.size?.toLowerCase().replace(/\s+/g, "");
+    const materialSize = normalizeSize(material.size_name);
 
-    return materialSize === productSize;
+    return (
+      productSize !== "" && materialSize !== "" && productSize === materialSize
+    );
   };
+
+  useEffect(() => {
+    const selectedProduct = products.find(
+      (p) => Number(p.product_id) === Number(formData.product_id),
+    );
+
+    console.log("SELECTED PRODUCT:", selectedProduct);
+
+    console.log(
+      "BOTTLE MATERIALS:",
+      materials.filter((m) =>
+        String(m.material_name || "")
+          .toLowerCase()
+          .includes("bottle"),
+      ),
+    );
+  }, [products, materials, formData.product_id]);
+
   // =========================
   // VALIDATION
   // =========================
@@ -448,37 +490,40 @@ export default function ProductionForm({ setIsOpen, refresh }) {
     }
 
     // =========================
-    // STOCK CHECK
+    // TARGET + STOCK CHECK
     // =========================
 
     for (const item of items) {
-      // Filling allows completely empty material rows
-      if (
-        formData.production_type === "FILLING" &&
-        !item.material_name_id &&
-        !item.quantity
-      ) {
-        continue;
+      if (!item.material_name_id || !item.quantity) continue;
+
+      const qty = Number(item.quantity);
+      const target = Number(formData.target_quantity);
+
+      // Target check
+      if (formData.production_type === "NORMAL" && qty > target) {
+        setError(`Material quantity cannot exceed Target Quantity (${target})`);
+        return;
       }
 
-      const stock = materials.find(
+      // Stock check
+      const matchingStocks = materials.filter(
         (m) =>
-          m.material_name_id === Number(item.material_name_id) &&
+          Number(m.material_name_id) === Number(item.material_name_id) &&
           (item.customer_id
             ? Number(m.customer_id) === Number(item.customer_id)
             : m.customer_id === null),
       );
 
-      if (stock) {
-        if (Number(item.quantity) > Number(stock.current_balance)) {
-          setError(
-            `${stock.material_name} only has ${stock.current_balance} ${stock.unit} available`,
-          );
-          return;
-        }
+      const availableStock = matchingStocks.reduce(
+        (total, m) => total + Number(m.current_balance || 0),
+        0,
+      );
+
+      if (qty > availableStock) {
+        setError(`Available stock is only ${availableStock}`);
+        return;
       }
     }
-
     // =========================
     // PAYLOAD
     // =========================
@@ -493,8 +538,6 @@ export default function ProductionForm({ setIsOpen, refresh }) {
           batchMode === "DATE"
             ? formData.in_date.replaceAll("-", "")
             : batchNumber.trim(),
-
-            
 
         shift_id: Number(formData.shift_id),
 

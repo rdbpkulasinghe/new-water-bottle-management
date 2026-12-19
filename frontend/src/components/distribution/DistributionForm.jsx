@@ -767,9 +767,17 @@ export default function DistributionForm({
 
               // AVAILABLE PRODUCTS
 
-              const availableProducts = fillingProducts.filter(
-                (stock) => String(stock.size) === String(item.stock_size),
-              );
+              const availableProducts = [
+                ...new Map(
+                  fillingProducts
+                    .filter(
+                      (stock) =>
+                        String(stock.size) === String(item.stock_size) &&
+                        Number(stock.current_balance || 0) > 0,
+                    )
+                    .map((stock) => [String(stock.product_id), stock]),
+                ).values(),
+              ];
 
               // AVAILABLE FILLING IDS
 

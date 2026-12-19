@@ -84,15 +84,21 @@ export default function RawMaterial() {
   ];
 
   // Get unique sizes
-  const materialSizes = [
+  // Get unique sizes based on selected type
+  const filteredMaterialSizes = [
     ...new Map(
-      materials.map((m) => [
-        m.material_size_id,
-        {
-          id: m.material_size_id,
-          name: m.size_name,
-        },
-      ]),
+      materials
+        .filter(
+          (m) =>
+            !typeFilter || String(m.material_type_id) === String(typeFilter),
+        )
+        .map((m) => [
+          m.material_size_id,
+          {
+            id: m.material_size_id,
+            name: m.size_name,
+          },
+        ]),
     ).values(),
   ];
 
@@ -234,9 +240,11 @@ export default function RawMaterial() {
 
             <select
               value={typeFilter}
-              onChange={(e) =>
-                handleFilterChange(setTypeFilter, e.target.value)
-              }
+              onChange={(e) => {
+                const value = e.target.value;
+                handleFilterChange(setTypeFilter, value);
+                setSizeFilter("");
+              }}
               className="w-full border rounded-lg px-3 py-2"
             >
               <option value="">All Types</option>
@@ -262,7 +270,7 @@ export default function RawMaterial() {
             >
               <option value="">All Sizes</option>
 
-              {materialSizes.map((size) => (
+              {filteredMaterialSizes.map((size) => (
                 <option key={size.id} value={size.id}>
                   {size.name}
                 </option>
