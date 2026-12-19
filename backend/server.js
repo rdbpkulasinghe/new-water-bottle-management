@@ -46,6 +46,7 @@ const fillingRoutes = require("./routes/fillingRoutes");
 const batchNumberSettingsRoutes = require("./routes/batchNumberSettingsRoutes");
 const lorryRoutes = require("./routes/lorryRoutes");
 const distributionSettingsRoutes = require("./routes/distributionSettingsRoutes");
+const damageRoutes = require("./routes/damageRoutes");
 
 
 // Base route
@@ -81,6 +82,11 @@ app.use("/api/filling", fillingRoutes);
 app.use("/api/batch-number-settings", batchNumberSettingsRoutes);
 app.use("/api/lorries", lorryRoutes);
 app.use("/api/distribution-settings", distributionSettingsRoutes);
+app.use("/api/damage", (req, res, next) => {
+  console.log("DAMAGE API HIT:", req.method, req.originalUrl);
+  next();
+});
+app.use("/api/damage", damageRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ message: "Route not found" });
@@ -88,7 +94,7 @@ app.use((req, res) => {
 
 // START SERVER
 
-const PORT = process.env.PORT || 5000;
+const PORT = process.env.PORT || 5001;
 
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT} 🚀`);

@@ -25,7 +25,7 @@ const getCustomerById = async (req, res) => {
     const [rows] = await db.query(
       `SELECT *
        FROM customer WHERE is_active = 1
-       WHERE customer_id = ?`,
+       AND customer_id = ?`,
       [id],
     );
 

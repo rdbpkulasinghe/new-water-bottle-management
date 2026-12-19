@@ -37,6 +37,12 @@ const getProductionOut = async (req, res) => {
         po.created_at,
 
         pi.target_quantity,
+              (
+        SELECT COALESCE(SUM(quantity), 0)
+        FROM bottle_damage
+        WHERE prod_in_id = po.prod_in_id
+        AND replacement_status = 'Not Done'
+      ) AS damage_quantity,
 
         CASE
           WHEN po.product_type = 1 THEN 'Label'
@@ -237,24 +243,55 @@ const createProductionOut = async (req, res) => {
 
     const [used] = await connection.query(
       `
-      SELECT
-        COALESCE(SUM(out_quantity), 0) AS usedQty
-      FROM production_out
-      WHERE prod_in_id = ?
-      AND product_type = ?
-      AND is_active = 1
-      `,
+  SELECT
+    COALESCE(SUM(out_quantity), 0) AS usedQty
+  FROM production_out
+  WHERE prod_in_id = ?
+  AND product_type = ?
+  AND is_active = 1
+  `,
       [prod_in_id, product_type],
     );
 
     const usedQty = Number(used[0].usedQty);
 
     // ==================================================
-    // CHECK LIMIT
+    // CHECK DAMAGE QUANTITY
     // ==================================================
 
-    if (usedQty + Number(out_quantity) > target) {
-      throw new Error(`Quantity exceeded. Remaining ${target - usedQty}`);
+    let notReplacedDamageQty = 0;
+
+    if ([1, 2].includes(Number(product_type))) {
+      const [damage] = await connection.query(
+        `
+    SELECT
+      COALESCE(SUM(quantity), 0) AS damageQty
+    FROM bottle_damage
+    WHERE prod_in_id = ?
+    AND replacement_status = 'Not Done'
+    `,
+        [prod_in_id],
+      );
+
+      notReplacedDamageQty = Number(damage[0].damageQty);
+    }
+
+    // ==================================================
+    // CHECK PRODUCTION OUT LIMIT WITH DAMAGE
+    // ==================================================
+
+    const allowedTarget = target - notReplacedDamageQty;
+
+    if (allowedTarget < 0) {
+      throw new Error("Damage quantity exceeds Production IN target");
+    }
+
+    if (usedQty + Number(out_quantity) > allowedTarget) {
+      throw new Error(
+        `Quantity exceeded. Remaining production quantity is ${
+          allowedTarget - usedQty
+        }. Not replaced damage: ${notReplacedDamageQty}`,
+      );
     }
 
     // ==================================================
@@ -432,10 +469,10 @@ const createProductionOut = async (req, res) => {
       }
 
       console.log("MAIN STOCK BLOCK REACHED", {
-  product_id,
-  batch_number,
-  out_quantity
-});
+        product_id,
+        batch_number,
+        out_quantity,
+      });
 
       // ================================================
       // COMPANY MAIN STOCK - BATCH WISE
@@ -490,7 +527,6 @@ const createProductionOut = async (req, res) => {
           [mainQty, mainQty, mainQty, mainStock[0].stock_id],
         );
       }
-      
     } // END LABEL STOCK PROCESS
 
     // ==================================================
@@ -1232,28 +1268,23 @@ const exportMonthlyProductionOut = async (req, res) => {
               )
             )
 
-          WHEN po.product_type = 2 THEN
-
+                WHEN po.product_type = 2 THEN
             (
               pi.target_quantity
-
               -
-
               (
-                SELECT
-                  COALESCE(
-                    SUM(out_quantity),
-                    0
-                  )
-
+                SELECT COALESCE(SUM(out_quantity), 0)
                 FROM production_out
-
-                WHERE prod_in_id =
-                  po.prod_in_id
-
+                WHERE prod_in_id = po.prod_in_id
                 AND product_type = 2
-
                 AND is_active = 1
+              )
+              -
+              (
+                SELECT COALESCE(SUM(quantity), 0)
+                FROM bottle_damage
+                WHERE prod_in_id = po.prod_in_id
+                AND replacement_status = 'Not Done'
               )
             )
 
