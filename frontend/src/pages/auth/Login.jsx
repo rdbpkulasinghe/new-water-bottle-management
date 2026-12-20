@@ -71,13 +71,13 @@ export default function Login() {
           <div className="bg-white rounded-2xl p-5 shadow-2xl inline-flex mb-8">
             <img
               src={logo}
-              alt="Sisilmin Water Suppliers"
+              alt="JOJO Water Suppliers"
               className="w-28 h-28 object-contain"
             />
           </div>
 
           <h1 className="text-4xl xl:text-5xl font-bold leading-tight">
-            Sisilmin Water
+            JOJO Water
             <br />
             Suppliers (Pvt) Ltd.
           </h1>
@@ -251,7 +251,7 @@ export default function Login() {
           {/* Footer */}
 
           <div className="mt-8 border-t pt-5 text-center text-sm text-gray-500">
-            © {new Date().getFullYear()} Sisilmin Water Suppliers (Pvt) Ltd.
+            © {new Date().getFullYear()} JOJO WATER (PVT) LTD
             <br />
             All Rights Reserved.
           </div>

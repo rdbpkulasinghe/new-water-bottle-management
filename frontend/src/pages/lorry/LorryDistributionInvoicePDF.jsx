@@ -16,7 +16,7 @@ export default function LorryDistributionInvoicePDF({ record }) {
     // Company Details
     doc.setFontSize(18);
     doc.setFont("helvetica", "bold");
-    doc.text("Sisilmin Water Suppliers", 105, 18, {
+    doc.text("JOJO Water Suppliers", 105, 18, {
       align: "center",
     });
 

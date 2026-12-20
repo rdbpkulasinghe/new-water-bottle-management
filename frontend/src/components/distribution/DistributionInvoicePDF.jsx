@@ -51,7 +51,7 @@ export default function DistributionInvoicePDF({ record }) {
     doc.setFont("helvetica", "bold");
     doc.setFontSize(16);
 
-    doc.text("Sisilmin Water Suppliers (PVT) Ltd.", 58, 18);
+    doc.text("JOJO WATER (PVT) LTD", 58, 18);
 
     doc.setFont("helvetica", "normal");
     doc.setFontSize(9);
@@ -60,7 +60,7 @@ export default function DistributionInvoicePDF({ record }) {
 
     doc.text("Tel No : 0377105770 / 0760135770", 58, 31);
 
-    doc.text("Email : sisilminwaters@gmail.com", 58, 37);
+    doc.text("Email : jojowaters@gmail.com", 58, 37);
 
     doc.text("BR No : PV00274898", 58, 43);
 
@@ -186,7 +186,7 @@ export default function DistributionInvoicePDF({ record }) {
     doc.setFontSize(10);
 
     doc.text(
-      "Thank you for choosing Sisilmin Water Suppliers.",
+      "Thank you for choosing JOJO Water Suppliers.",
       14,
       footerY - 15,
     );
