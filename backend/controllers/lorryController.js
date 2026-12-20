@@ -1692,7 +1692,8 @@ const deleteMyLorryDistribution = async (req, res) => {
     await connection.query(
       `UPDATE distribution
        SET is_active = 0
-       WHERE distribution_id = ?`,
+       WHERE distribution_id = ?
+        AND is_active = 1`,
       [id],
     );
 
