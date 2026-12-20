@@ -39,21 +39,25 @@ export default function LorryOperatorStock() {
     <div className="p-6">
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-bold">Lorry Stock</h1>
-        <button
-          onClick={() => (window.location.href = "/lorry-operator/shop-return")}
-          className="bg-green-600 text-white px-5 py-2 rounded-lg hover:bg-green-700"
-        >
-          + Shop Return
-        </button>
+        <div className="mb-6 flex flex-wrap gap-3">
+          <button
+            onClick={() =>
+              (window.location.href = "/lorry-operator/distribution")
+            }
+            className="rounded-lg bg-blue-600 px-5 py-2 text-white hover:bg-blue-700"
+          >
+            + Distribution
+          </button>
 
-        <button
-          onClick={() =>
-            (window.location.href = "/lorry-operator/distribution")
-          }
-          className="bg-blue-600 text-white px-5 py-2 rounded-lg hover:bg-blue-700"
-        >
-          + Distribution
-        </button>
+          <button
+            onClick={() =>
+              (window.location.href = "/lorry-operator/shop-return")
+            }
+            className="rounded-lg bg-green-600 px-5 py-2 text-white hover:bg-green-700"
+          >
+            + Shop Return
+          </button>
+        </div>
       </div>
       <div className="bg-white rounded-lg shadow overflow-x-auto">
         <table className="w-full text-left border-collapse">
