@@ -797,6 +797,7 @@ const createLorryDistribution = async (req, res) => {
       customer_id,
       distribution_date,
       book_invoice_no,
+      payment_method = "Cash",
       remarks,
       items,
     } = req.body;
@@ -1018,9 +1019,9 @@ const createLorryDistribution = async (req, res) => {
     // Create pending payment
     await connection.query(
       `INSERT INTO payments
-       (distribution_id, payment_status, payment_method, is_active)
-       VALUES (?, ?, ?, 1)`,
-      [distribution_id, "PENDING", "CASH"],
+   (distribution_id, payment_status, payment_method, is_active)
+   VALUES (?, ?, ?, 1)`,
+      [distribution_id, "PENDING", payment_method.toUpperCase()],
     );
 
     await connection.commit();
@@ -1053,48 +1054,146 @@ const getMyLorryDistributions = async (req, res) => {
     const { user_id } = req.query;
 
     if (!user_id) {
-      return res.status(400).json({ message: "User ID is required" });
+      return res.status(400).json({
+        message: "User ID is required",
+      });
     }
 
-    const [rows] = await db.query(
+    // Get distributions made using this operator's assigned lorry stock only
+    const [distributions] = await db.query(
       `SELECT
          d.distribution_id,
          d.distribution_date,
          d.customer_id,
          c.customer_name,
          d.book_invoice_no,
-         GROUP_CONCAT(
-           DISTINCT p.product_name
-           SEPARATOR ', '
-         ) AS products,
-         SUM(di.quantity) AS total_quantity
+         i.invoice_id,
+         i.invoice_number,
+         i.grand_total
        FROM distribution d
-       JOIN customer c ON c.customer_id = d.customer_id
-       JOIN distribution_items di
-         ON di.distribution_id = d.distribution_id
-       JOIN products p ON p.product_id = di.product_id
-       JOIN lorry_operator_assignment a
-         ON a.lorry_id = di.lorry_id
-       JOIN lorry l ON l.lorry_id = a.lorry_id
-       WHERE a.user_id = ?
-         AND l.is_active = 1
-         AND d.is_active = 1
-         AND di.is_active = 1
-       GROUP BY
-         d.distribution_id,
-         d.distribution_date,
-         d.customer_id,
-         c.customer_name,
-         d.book_invoice_no
+       JOIN customer c
+         ON c.customer_id = d.customer_id
+       LEFT JOIN invoice i
+         ON i.distribution_id = d.distribution_id
+         AND i.is_active = 1
+       WHERE d.is_active = 1
+         AND EXISTS (
+           SELECT 1
+           FROM distribution_items di
+           JOIN lorry_stock ls
+             ON ls.lorry_stock_id = di.lorry_stock_id
+           JOIN lorry_operator_assignment a
+             ON a.lorry_id = ls.lorry_id
+           JOIN lorry l
+             ON l.lorry_id = ls.lorry_id
+           WHERE di.distribution_id = d.distribution_id
+             AND di.is_active = 1
+             AND di.lorry_stock_id IS NOT NULL
+             AND di.lorry_id = ls.lorry_id
+             AND a.lorry_id = ls.lorry_id
+             AND a.user_id = ?
+             AND l.is_active = 1
+         )
        ORDER BY d.distribution_id DESC`,
       [user_id],
     );
 
-    return res.status(200).json(rows);
+    // Get only items from the operator's assigned lorry stock
+    const [items] = await db.query(
+      `SELECT
+         di.id,
+         di.distribution_id,
+         di.product_id,
+         p.product_name,
+         p.size,
+         COALESCE(di.batch_number, ls.batch_number) AS batch_number,
+         di.quantity,
+         di.unit_price,
+         (di.quantity * di.unit_price) AS total,
+         di.lorry_id,
+         di.lorry_stock_id
+       FROM distribution_items di
+       JOIN lorry_stock ls
+         ON ls.lorry_stock_id = di.lorry_stock_id
+       JOIN lorry_operator_assignment a
+         ON a.lorry_id = ls.lorry_id
+       JOIN lorry l
+         ON l.lorry_id = ls.lorry_id
+       JOIN products p
+         ON p.product_id = di.product_id
+       WHERE di.is_active = 1
+         AND di.lorry_stock_id IS NOT NULL
+         AND di.lorry_id = ls.lorry_id
+         AND a.lorry_id = ls.lorry_id
+         AND a.user_id = ?
+         AND l.is_active = 1
+       ORDER BY di.id ASC`,
+      [user_id],
+    );
+
+    // Attach and group matching items to each distribution
+    const result = distributions.map((distribution) => {
+      const distributionItems = items.filter(
+        (item) =>
+          Number(item.distribution_id) === Number(distribution.distribution_id),
+      );
+
+      // Group by Product + Size + Unit Price
+      const groupedMap = new Map();
+
+      distributionItems.forEach((item) => {
+        const key = `${item.product_id}-${item.size}-${Number(item.unit_price).toFixed(2)}`;
+
+        if (!groupedMap.has(key)) {
+          groupedMap.set(key, {
+            ...item,
+            batch_numbers: [],
+            quantity: 0,
+            total: 0,
+          });
+        }
+
+        const groupedItem = groupedMap.get(key);
+
+        groupedItem.quantity += Number(item.quantity || 0);
+        groupedItem.total += Number(item.total || 0);
+
+        if (
+          item.batch_number &&
+          !groupedItem.batch_numbers.includes(String(item.batch_number))
+        ) {
+          groupedItem.batch_numbers.push(String(item.batch_number));
+        }
+      });
+
+      const groupedItems = Array.from(groupedMap.values()).map((item) => ({
+        ...item,
+        batch_number: item.batch_numbers.join(", "),
+      }));
+
+      const calculatedTotal = groupedItems.reduce(
+        (sum, item) => sum + Number(item.total || 0),
+        0,
+      );
+
+      return {
+        ...distribution,
+        items: groupedItems,
+        total_quantity: groupedItems.reduce(
+          (sum, item) => sum + Number(item.quantity || 0),
+          0,
+        ),
+        grand_total: Number(distribution.grand_total) || calculatedTotal,
+      };
+    });
+
+    return res.status(200).json(result);
   } catch (error) {
     console.error("Get Lorry Distributions Error:", error);
+
     return res.status(500).json({
       message: "Failed to fetch lorry distributions",
+      error: error.sqlMessage || error.message,
     });
   }
 };
@@ -1247,6 +1346,12 @@ const updateMyLorryDistribution = async (req, res) => {
       remarks,
       items,
     } = req.body;
+
+    if (!["CASH", "CHEQUE", "BANK"].includes(payment_method.toUpperCase())) {
+      return res.status(400).json({
+        message: "Invalid payment method",
+      });
+    }
 
     if (!user_id || !customer_id || !distribution_date) {
       return res.status(400).json({
@@ -1450,6 +1555,169 @@ const updateMyLorryDistribution = async (req, res) => {
   }
 };
 
+// Delete Distribution Created by Logged-in Lorry Operator
+const deleteMyLorryDistribution = async (req, res) => {
+  let connection;
+
+  try {
+    const { id } = req.params;
+    const { user_id } = req.query;
+
+    if (!user_id) {
+      return res.status(400).json({
+        message: "User ID is required",
+      });
+    }
+
+    connection = await db.getConnection();
+    await connection.beginTransaction();
+
+    // Find operator's assigned lorry
+    const [assignments] = await connection.query(
+      `SELECT a.lorry_id
+       FROM lorry_operator_assignment a
+       JOIN lorry l ON l.lorry_id = a.lorry_id
+       WHERE a.user_id = ?
+         AND l.is_active = 1
+       LIMIT 1
+       FOR UPDATE`,
+      [user_id],
+    );
+
+    if (assignments.length === 0) {
+      throw new Error("No assigned lorry found");
+    }
+
+    const lorry_id = assignments[0].lorry_id;
+
+    // Verify distribution belongs to this lorry
+    const [distributions] = await connection.query(
+      `SELECT d.distribution_id
+       FROM distribution d
+       JOIN distribution_items di
+         ON di.distribution_id = d.distribution_id
+       WHERE d.distribution_id = ?
+         AND di.lorry_id = ?
+         AND d.is_active = 1
+         AND di.is_active = 1
+       LIMIT 1
+       FOR UPDATE`,
+      [id, lorry_id],
+    );
+
+    if (distributions.length === 0) {
+      throw new Error("Distribution not found or access denied");
+    }
+
+    // Check payment status before deleting
+    const [payments] = await connection.query(
+      `SELECT payment_status
+       FROM payments
+       WHERE distribution_id = ?
+         AND is_active = 1
+       FOR UPDATE`,
+      [id],
+    );
+
+    const hasNonPendingPayment = payments.some(
+      (payment) => String(payment.payment_status).toUpperCase() !== "PENDING",
+    );
+
+    if (hasNonPendingPayment) {
+      throw new Error(
+        "Cannot delete this distribution because its payment is already processed",
+      );
+    }
+
+    // Get active distribution items
+    const [items] = await connection.query(
+      `SELECT lorry_stock_id, quantity
+       FROM distribution_items
+       WHERE distribution_id = ?
+         AND lorry_id = ?
+         AND is_active = 1
+       FOR UPDATE`,
+      [id, lorry_id],
+    );
+
+    if (items.length === 0) {
+      throw new Error("No active distribution items found");
+    }
+
+    // Restore quantities to lorry stock
+    for (const item of items) {
+      const [stockResult] = await connection.query(
+        `UPDATE lorry_stock
+         SET current_balance = current_balance + ?,
+             quantity_out = GREATEST(quantity_out - ?, 0)
+         WHERE lorry_stock_id = ?
+           AND lorry_id = ?`,
+        [item.quantity, item.quantity, item.lorry_stock_id, lorry_id],
+      );
+
+      if (stockResult.affectedRows === 0) {
+        throw new Error("Failed to restore lorry stock");
+      }
+    }
+
+    // Deactivate distribution items
+    await connection.query(
+      `UPDATE distribution_items
+       SET is_active = 0
+       WHERE distribution_id = ?
+         AND lorry_id = ?
+         AND is_active = 1`,
+      [id, lorry_id],
+    );
+
+    // Deactivate pending payments
+    await connection.query(
+      `UPDATE payments
+       SET is_active = 0
+       WHERE distribution_id = ?
+         AND is_active = 1`,
+      [id],
+    );
+
+    // Deactivate related invoice
+    await connection.query(
+      `UPDATE invoice
+       SET is_active = 0
+       WHERE distribution_id = ?
+         AND is_active = 1`,
+      [id],
+    );
+
+    // Deactivate distribution
+    await connection.query(
+      `UPDATE distribution
+       SET is_active = 0
+       WHERE distribution_id = ?`,
+      [id],
+    );
+
+    await connection.commit();
+
+    return res.status(200).json({
+      message: "Distribution deleted successfully and stock restored",
+    });
+  } catch (error) {
+    if (connection) {
+      await connection.rollback();
+    }
+
+    console.error("Delete Lorry Distribution Error:", error);
+
+    return res.status(400).json({
+      message: error.message || "Failed to delete distribution",
+    });
+  } finally {
+    if (connection) {
+      connection.release();
+    }
+  }
+};
+
 // Get Payments Created by Logged-in Lorry Operator
 const getMyLorryPayments = async (req, res) => {
   try {
@@ -1582,6 +1850,213 @@ const updateMyLorryPayment = async (req, res) => {
   }
 };
 
+// Create Shop Return
+const createLorryShopReturn = async (req, res) => {
+  const connection = await db.getConnection();
+
+  try {
+    const {
+      user_id,
+      distribution_id,
+      distribution_item_id,
+      return_type,
+      return_reason,
+      quantity,
+      remarks,
+    } = req.body;
+
+    const qty = Number(quantity);
+
+    if (
+      !user_id ||
+      !distribution_id ||
+      !distribution_item_id ||
+      !["GOOD", "DAMAGED"].includes(return_type) ||
+      !Number.isInteger(qty) ||
+      qty <= 0
+    ) {
+      return res.status(400).json({
+        message: "Invalid shop return details",
+      });
+    }
+
+    await connection.beginTransaction();
+
+    // Find operator's assigned lorry
+    const [assignments] = await connection.query(
+      `SELECT lorry_id
+        FROM lorry_operator_assignment
+        WHERE user_id = ?
+        LIMIT 1
+        FOR UPDATE`,
+      [user_id],
+    );
+
+    if (!assignments.length) {
+      throw new Error("No assigned lorry found for this operator");
+    }
+
+    const lorryId = assignments[0].lorry_id;
+
+    // Lock the distribution item and its lorry stock
+    const [items] = await connection.query(
+      `SELECT
+          di.id AS distribution_item_id,
+          di.distribution_id,
+          di.product_id,
+          di.quantity AS distributed_quantity,
+          di.lorry_id,
+          di.lorry_stock_id,
+          di.batch_number,
+          di.customer_id,
+          di.filling_id,
+          ls.owner_type
+       FROM distribution_items di
+       INNER JOIN lorry_stock ls
+          ON ls.lorry_stock_id = di.lorry_stock_id
+       WHERE di.id = ?
+         AND di.distribution_id = ?
+         AND di.lorry_id = ?
+         AND di.is_active = 1
+         AND ls.lorry_id = ?
+       FOR UPDATE`,
+      [distribution_item_id, distribution_id, lorryId, lorryId],
+    );
+
+    if (!items.length) {
+      throw new Error("Distribution item not found for this lorry");
+    }
+
+    const item = items[0];
+
+    // Check previously returned quantity
+    const [previousReturns] = await connection.query(
+      `SELECT COALESCE(SUM(quantity), 0) AS returned_quantity
+       FROM shop_returns
+       WHERE distribution_item_id = ?`,
+      [distribution_item_id],
+    );
+
+    const alreadyReturned = Number(previousReturns[0].returned_quantity);
+
+    if (alreadyReturned + qty > Number(item.distributed_quantity)) {
+      throw new Error(
+        `Return quantity exceeds the remaining distributed quantity (${Number(item.distributed_quantity) - alreadyReturned})`,
+      );
+    }
+
+    let damageId = null;
+
+    if (return_type === "GOOD") {
+      // Add good bottles back to the same lorry stock
+      await connection.query(
+        `UPDATE lorry_stock
+         SET current_balance = current_balance + ?,
+             quantity_out = GREATEST(quantity_out - ?, 0)
+         WHERE lorry_stock_id = ?
+           AND lorry_id = ?`,
+        [qty, qty, item.lorry_stock_id, lorryId],
+      );
+    } else {
+      // Create damage record
+      const [damageResult] = await connection.query(
+        `INSERT INTO bottle_damage
+         (
+           prod_in_id,
+           damage_stage,
+           damage_reason,
+           quantity,
+           damage_action,
+           remarks,
+           prod_out_id,
+           distribution_id,
+           product_id,
+           material_id,
+           customer_id
+         )
+         VALUES (NULL, 'Shop Return', ?, ?, 2, ?, NULL, ?, ?, NULL, ?)`,
+        [
+          "Shop Return - Damaged Bottle",
+          qty,
+          remarks || null,
+          distribution_id,
+          item.product_id,
+          item.customer_id || null,
+        ],
+      );
+
+      damageId = damageResult.insertId;
+
+      // Add damaged bottles to Damage Stock
+      await connection.query(
+        `INSERT INTO damage_stock
+         (product_id, batch_number, filling_id, label_material_id,
+          quantity, customer_id, damage_id)
+         VALUES (?, ?, ?, NULL, ?, ?, ?)`,
+        [
+          item.product_id,
+          item.batch_number || null,
+          item.filling_id || null,
+          qty,
+          item.customer_id || null,
+          damageId,
+        ],
+      );
+    }
+
+    // Save shop return record
+    await connection.query(
+      `INSERT INTO shop_returns
+       (
+         distribution_id,
+         distribution_item_id,
+         lorry_id,
+         lorry_stock_id,
+         product_id,
+         customer_id,
+         return_type,
+         return_reason,
+         quantity,
+         remarks,
+         damage_id
+       )
+       VALUES (?, ?, ?, ?, ?,?, ?, ?, ?, ?, ?)`,
+      [
+        distribution_id,
+        distribution_item_id,
+        lorryId,
+        item.lorry_stock_id,
+        item.product_id,
+        item.customer_id || null,
+        return_type,
+        return_reason || null,
+        qty,
+        remarks || null,
+        damageId,
+      ],
+    );
+
+    await connection.commit();
+
+    return res.status(201).json({
+      message: "Shop return saved successfully",
+      return_id: undefined,
+      return_type,
+      quantity: qty,
+    });
+  } catch (error) {
+    await connection.rollback();
+
+    console.error("Create Lorry Shop Return Error:", error);
+
+    return res.status(400).json({
+      message: error.message || "Failed to save shop return",
+    });
+  } finally {
+    connection.release();
+  }
+};
+
 module.exports = {
   createLorry,
   getLorries,
@@ -1601,6 +2076,8 @@ module.exports = {
   getMyLorryInvoices,
   getMyLorryDistributionById,
   updateMyLorryDistribution,
+  deleteMyLorryDistribution,
   getMyLorryPayments,
   updateMyLorryPayment,
+  createLorryShopReturn,
 };

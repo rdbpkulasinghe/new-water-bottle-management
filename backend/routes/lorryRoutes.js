@@ -22,6 +22,8 @@ const {
   updateMyLorryDistribution,
   getMyLorryPayments,
   updateMyLorryPayment,
+  deleteMyLorryDistribution,
+  createLorryShopReturn,
 
 } = require("../controllers/lorryController");
 
@@ -64,5 +66,9 @@ router.put("/my-distributions/:id", updateMyLorryDistribution);
 router.get("/my-payments", getMyLorryPayments);
 
 router.put("/my-payments/:id", updateMyLorryPayment);
+
+router.delete("/my-distributions/:id", deleteMyLorryDistribution);
+
+router.post("/shop-return", createLorryShopReturn);
 
 module.exports = router;

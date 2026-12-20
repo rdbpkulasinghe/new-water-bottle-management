@@ -16,7 +16,6 @@ const getDistributions = async (req, res) => {
         d.distribution_date,
         d.created_at,
         d.book_invoice_no,
-        d.payment_method,
         d.remarks,
         i.invoice_number,
         i.invoice_id,
@@ -134,23 +133,13 @@ const createDistribution = async (req, res) => {
   try {
     await connection.beginTransaction();
 
-    const {
-      customer_id,
-      distribution_date,
-      book_invoice_no,
-      payment_method = "Cash",
-      remarks,
-      items,
-    } = req.body;
+    const { customer_id, distribution_date, book_invoice_no, remarks, items } =
+      req.body;
 
     // =================================================
     // VALIDATE ITEMS
     // =================================================
-    const allowedMethods = ["Cash", "Credit", "Cheque", "Bank"];
 
-    if (!allowedMethods.includes(payment_method)) {
-      throw new Error("Invalid payment method");
-    }
     if (!Array.isArray(items) || items.length === 0) {
       throw new Error("At least one distribution item is required");
     }
@@ -166,19 +155,12 @@ const createDistribution = async (req, res) => {
         customer_id,
         distribution_date,
         book_invoice_no,
-        payment_method,
         remarks,
         is_active
       )
-      VALUES (?, ?, ?, ?, ?, 1)
+      VALUES (?, ?, ?, ?, 1)
       `,
-      [
-        customer_id,
-        distribution_date,
-        book_invoice_no,
-        payment_method,
-        remarks,
-      ],
+      [customer_id, distribution_date, book_invoice_no, remarks],
     );
 
     const distribution_id = result.insertId;
@@ -313,19 +295,52 @@ const createDistribution = async (req, res) => {
       }
 
       // MANUAL MODE - CHECK SELECTED BATCH
+      // MANUAL MODE - VALIDATE SELECTED BATCH ALLOCATIONS
       if (batchMode === "MANUAL") {
-        const selectedBatch = stock.find(
-          (row) => String(row.batch_number) === String(item.batch_number),
-        );
-
-        if (!selectedBatch) {
-          throw new Error(`Selected batch not found for product ${productId}`);
+        if (!Array.isArray(item.allocations) || item.allocations.length === 0) {
+          throw new Error(
+            `At least one batch is required for product ${productId}`,
+          );
         }
 
-        if (Number(selectedBatch.current_balance) < quantity) {
+        const allocationTotal = item.allocations.reduce(
+          (total, allocation) => total + Number(allocation.quantity || 0),
+          0,
+        );
+
+        if (allocationTotal !== quantity) {
           throw new Error(
-            `Insufficient stock in selected batch ${item.batch_number}`,
+            `Batch allocation total does not match distribution quantity for product ${productId}`,
           );
+        }
+
+        for (const allocation of item.allocations) {
+          const selectedBatch = stock.find(
+            (row) => String(row.stock_id) === String(allocation.stock_id),
+          );
+
+          if (!selectedBatch) {
+            throw new Error(
+              `Selected batch not found: ${allocation.batch_number}`,
+            );
+          }
+
+          const allocationQuantity = Number(allocation.quantity);
+
+          if (
+            !Number.isInteger(allocationQuantity) ||
+            allocationQuantity <= 0
+          ) {
+            throw new Error(
+              `Invalid quantity for batch ${allocation.batch_number}`,
+            );
+          }
+
+          if (allocationQuantity > Number(selectedBatch.current_balance)) {
+            throw new Error(
+              `Insufficient stock in batch ${allocation.batch_number}`,
+            );
+          }
         }
       }
 
@@ -335,67 +350,113 @@ const createDistribution = async (req, res) => {
       // ALLOCATE STOCK BY BATCH
       let remainingQty = quantity;
 
-      const selectedBatches =
-        batchMode === "MANUAL"
-          ? stock.filter(
-              (row) => String(row.batch_number) === String(item.batch_number),
-            )
-          : stock;
-
-      for (const batch of selectedBatches) {
-        if (remainingQty <= 0) break;
-
-        const availableQty = Number(batch.current_balance);
-        const deductQty = Math.min(remainingQty, availableQty);
-
-        await connection.query(
-          `
-       INSERT INTO distribution_items
-          (
-            distribution_id,
-            product_id,
-            stock_id,
-            customer_id,
-            filling_id,
-            batch_number,
-            quantity,
-            unit_price,
-            is_active
-          )
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
-          `,
-          [
-            distribution_id,
-            productId,
-            batch.stock_id,
-            itemCustomerId,
-            fillingId,
-            String(batch.batch_number),
-            deductQty,
-            unitPrice,
-          ],
-        );
-
-        const [updateStockResult] = await connection.query(
-          `
-          UPDATE ${stockTable}
-          SET current_balance = current_balance - ?
-          WHERE stock_id = ?
-            AND current_balance >= ?
-        `,
-          [deductQty, batch.stock_id, deductQty],
-        );
-
-        if (updateStockResult.affectedRows === 0) {
-          throw new Error(
-            `Failed to reduce stock for batch ${batch.batch_number}`,
+      if (batchMode === "MANUAL") {
+        for (const allocation of item.allocations) {
+          const batch = stock.find(
+            (row) => String(row.stock_id) === String(allocation.stock_id),
           );
+
+          const deductQty = Number(allocation.quantity);
+
+          await connection.query(
+            `
+      INSERT INTO distribution_items
+      (
+        distribution_id,
+        product_id,
+        stock_id,
+        customer_id,
+        filling_id,
+        batch_number,
+        quantity,
+        unit_price,
+        is_active
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
+      `,
+            [
+              distribution_id,
+              productId,
+              batch.stock_id,
+              itemCustomerId,
+              fillingId,
+              String(batch.batch_number),
+              deductQty,
+              unitPrice,
+            ],
+          );
+
+          const [updateStockResult] = await connection.query(
+            `
+      UPDATE ${stockTable}
+      SET current_balance = current_balance - ?
+      WHERE stock_id = ?
+        AND current_balance >= ?
+      `,
+            [deductQty, batch.stock_id, deductQty],
+          );
+
+          if (updateStockResult.affectedRows === 0) {
+            throw new Error(
+              `Failed to reduce stock for batch ${batch.batch_number}`,
+            );
+          }
         }
+      } else {
+        for (const batch of stock) {
+          if (remainingQty <= 0) break;
 
-        remainingQty -= deductQty;
+          const availableQty = Number(batch.current_balance);
+          const deductQty = Math.min(remainingQty, availableQty);
+
+          await connection.query(
+            `
+      INSERT INTO distribution_items
+      (
+        distribution_id,
+        product_id,
+        stock_id,
+        customer_id,
+        filling_id,
+        batch_number,
+        quantity,
+        unit_price,
+        is_active
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
+      `,
+            [
+              distribution_id,
+              productId,
+              batch.stock_id,
+              itemCustomerId,
+              fillingId,
+              String(batch.batch_number),
+              deductQty,
+              unitPrice,
+            ],
+          );
+
+          const [updateStockResult] = await connection.query(
+            `
+      UPDATE ${stockTable}
+      SET current_balance = current_balance - ?
+      WHERE stock_id = ?
+        AND current_balance >= ?
+      `,
+            [deductQty, batch.stock_id, deductQty],
+          );
+
+          if (updateStockResult.affectedRows === 0) {
+            throw new Error(
+              `Failed to reduce stock for batch ${batch.batch_number}`,
+            );
+          }
+
+          remainingQty -= deductQty;
+        }
       }
-
-      if (remainingQty > 0) {
+      if (batchMode !== "MANUAL" && remainingQty > 0) {
         throw new Error(
           `Insufficient stock for product ${productId}. Remaining: ${remainingQty}`,
         );
@@ -880,23 +941,12 @@ const updateDistribution = async (req, res) => {
 
     const { id } = req.params;
 
-    const {
-      customer_id,
-      distribution_date,
-      book_invoice_no,
-      payment_method = "CASH",
-      remarks,
-      items,
-    } = req.body;
+    const { customer_id, distribution_date, book_invoice_no, remarks, items } =
+      req.body;
 
     // =================================================
     // VALIDATE ITEMS
     // =================================================
-    const allowedMethods = ["Cash", "Credit", "Cheque", "Bank"];
-
-    if (!allowedMethods.includes(payment_method)) {
-      throw new Error("Invalid payment method");
-    }
 
     if (!Array.isArray(items) || items.length === 0) {
       throw new Error("At least one distribution item is required");
@@ -984,19 +1034,11 @@ const updateDistribution = async (req, res) => {
         customer_id = ?,
         distribution_date = ?,
         book_invoice_no = ?,
-        payment_method = ?,
         remarks = ?
 
       WHERE distribution_id = ?
       `,
-      [
-        customer_id,
-        distribution_date,
-        book_invoice_no,
-        payment_method,
-        remarks,
-        id,
-      ],
+      [customer_id, distribution_date, book_invoice_no, remarks, id],
     );
 
     // =================================================
@@ -1093,40 +1135,53 @@ const updateDistribution = async (req, res) => {
         throw new Error(`Stock not found for product ${productId}`);
       }
 
-      // MANUAL BATCH VALIDATION
-      if (batchMode === "MANUAL") {
-        const selectedBatch = stock.find(
-          (row) => String(row.batch_number) === String(item.batch_number),
-        );
-
-        if (!selectedBatch) {
-          throw new Error(`Selected batch not found for product ${productId}`);
-        }
-
-        if (Number(selectedBatch.current_balance) < quantity) {
-          throw new Error(
-            `Insufficient stock in batch ${item.batch_number}. Available: ${selectedBatch.current_balance}`,
-          );
-        }
-      }
-
       let remainingQty = quantity;
 
-      const selectedBatches =
-        batchMode === "MANUAL"
-          ? stock.filter(
-              (row) => String(row.batch_number) === String(item.batch_number),
-            )
-          : stock;
+      if (batchMode === "MANUAL") {
+        if (!Array.isArray(item.allocations) || item.allocations.length === 0) {
+          throw new Error(
+            `At least one batch is required for product ${productId}`,
+          );
+        }
 
-      for (const batch of selectedBatches) {
-        if (remainingQty <= 0) break;
+        const allocationTotal = item.allocations.reduce(
+          (total, allocation) => total + Number(allocation.quantity || 0),
+          0,
+        );
 
-        const availableQty = Number(batch.current_balance);
-        const deductQty = Math.min(remainingQty, availableQty);
+        if (allocationTotal !== quantity) {
+          throw new Error(
+            `Batch allocation total does not match distribution quantity for product ${productId}`,
+          );
+        }
 
-        await connection.query(
-          `
+        for (const allocation of item.allocations) {
+          const batch = stock.find(
+            (row) => String(row.stock_id) === String(allocation.stock_id),
+          );
+
+          const deductQty = Number(allocation.quantity);
+
+          if (!batch) {
+            throw new Error(
+              `Selected batch not found: ${allocation.batch_number}`,
+            );
+          }
+
+          if (!Number.isInteger(deductQty) || deductQty <= 0) {
+            throw new Error(
+              `Invalid quantity for batch ${allocation.batch_number}`,
+            );
+          }
+
+          if (deductQty > Number(batch.current_balance)) {
+            throw new Error(
+              `Insufficient stock in batch ${allocation.batch_number}`,
+            );
+          }
+
+          await connection.query(
+            `
       INSERT INTO distribution_items
       (
         distribution_id,
@@ -1141,44 +1196,95 @@ const updateDistribution = async (req, res) => {
       )
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
       `,
-          [
-            id,
-            productId,
-            batch.stock_id,
-            itemCustomerId,
-            fillingId,
-            String(batch.batch_number),
-            deductQty,
-            unitPrice,
-          ],
-        );
+            [
+              id,
+              productId,
+              batch.stock_id,
+              itemCustomerId,
+              fillingId,
+              String(batch.batch_number),
+              deductQty,
+              unitPrice,
+            ],
+          );
 
-        const [updateStockResult] = await connection.query(
-          `
+          const [updateStockResult] = await connection.query(
+            `
       UPDATE ${stockTable}
       SET current_balance = current_balance - ?
       WHERE stock_id = ?
         AND current_balance >= ?
       `,
-          [deductQty, batch.stock_id, deductQty],
-        );
-
-        if (updateStockResult.affectedRows === 0) {
-          throw new Error(
-            `Failed to reduce stock for batch ${batch.batch_number}`,
+            [deductQty, batch.stock_id, deductQty],
           );
+
+          if (updateStockResult.affectedRows === 0) {
+            throw new Error(
+              `Failed to reduce stock for batch ${batch.batch_number}`,
+            );
+          }
+        }
+      } else {
+        for (const batch of stock) {
+          if (remainingQty <= 0) break;
+
+          const availableQty = Number(batch.current_balance);
+          const deductQty = Math.min(remainingQty, availableQty);
+
+          await connection.query(
+            `
+      INSERT INTO distribution_items
+      (
+        distribution_id,
+        product_id,
+        stock_id,
+        customer_id,
+        filling_id,
+        batch_number,
+        quantity,
+        unit_price,
+        is_active
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
+      `,
+            [
+              id,
+              productId,
+              batch.stock_id,
+              itemCustomerId,
+              fillingId,
+              String(batch.batch_number),
+              deductQty,
+              unitPrice,
+            ],
+          );
+
+          const [updateStockResult] = await connection.query(
+            `
+      UPDATE ${stockTable}
+      SET current_balance = current_balance - ?
+      WHERE stock_id = ?
+        AND current_balance >= ?
+      `,
+            [deductQty, batch.stock_id, deductQty],
+          );
+
+          if (updateStockResult.affectedRows === 0) {
+            throw new Error(
+              `Failed to reduce stock for batch ${batch.batch_number}`,
+            );
+          }
+
+          remainingQty -= deductQty;
         }
 
-        remainingQty -= deductQty;
-      }
-
-      if (remainingQty > 0) {
-        throw new Error(
-          `Insufficient stock for product ${productId}. Remaining: ${remainingQty}`,
-        );
+        if (remainingQty > 0) {
+          throw new Error(
+            `Insufficient stock for product ${productId}. Remaining: ${remainingQty}`,
+          );
+        }
       }
     }
-
     // =================================================
     // COMMIT
     // =================================================

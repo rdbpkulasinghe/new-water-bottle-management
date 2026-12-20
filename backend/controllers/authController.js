@@ -21,6 +21,7 @@ exports.login = async (req, res) => {
 
     const user = results[0];
 
+
     const isMatch = await bcrypt.compare(password, user.password);
 
     if (!isMatch) {
