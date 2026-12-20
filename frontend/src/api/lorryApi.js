@@ -94,3 +94,9 @@ export const deleteMyLorryDistribution = (id, userId) =>
   // Create Lorry Shop Return
 export const createLorryShopReturn = (data) =>
   api.post(`${API}/shop-return`, data);
+
+
+export const getMyLorryPendingPayments = (userId) =>
+  api.get(`${API}/my-pending-payments`, {
+    params: { user_id: userId },
+  });

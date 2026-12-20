@@ -1,7 +1,17 @@
 import { useNavigate } from "react-router-dom";
 import { useEffect, useState, useCallback } from "react";
+import { getMyLorryPendingPayments } from "../../api/lorryApi";
 
 import { getMyAssignedLorry, getLorryStock } from "../../api/lorryApi";
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  CartesianGrid,
+  ResponsiveContainer,
+} from "recharts";
 
 export default function LorryOperatorDashboard() {
   console.log("LORRY DASHBOARD COMPONENT RENDERED");
@@ -10,6 +20,10 @@ export default function LorryOperatorDashboard() {
   const [lorry, setLorry] = useState(null);
   const [loading, setLoading] = useState(true);
   const [stock, setStock] = useState([]);
+  const [pendingPayments, setPendingPayments] = useState(0);
+  const [todaySales, setTodaySales] = useState(0);
+  const [todayCollections, setTodayCollections] = useState(0);
+  const [monthSales, setMonthSales] = useState(0);
 
   const groupedStock = Object.values(
     stock.reduce((groups, item) => {
@@ -34,6 +48,40 @@ export default function LorryOperatorDashboard() {
 
       return groups;
     }, {}),
+  );
+
+  const productStock = Object.values(
+    groupedStock.reduce((result, item) => {
+      const productName = item.product_name || "Unknown";
+      const size = item.size || "No Size";
+      const key = `${productName}-${size}`;
+
+      if (!result[key]) {
+        result[key] = {
+          name: `${productName} (${size})`,
+          available: 0,
+        };
+      }
+
+      result[key].available += Number(item.current_balance || 0);
+
+      return result;
+    }, {}),
+  );
+
+  const totalLoaded = groupedStock.reduce(
+    (sum, item) => sum + Number(item.quantity_in || 0),
+    0,
+  );
+
+  const totalSold = groupedStock.reduce(
+    (sum, item) => sum + Number(item.quantity_out || 0),
+    0,
+  );
+
+  const totalAvailable = groupedStock.reduce(
+    (sum, item) => sum + Number(item.current_balance || 0),
+    0,
   );
 
   // LOGOUT
@@ -67,6 +115,11 @@ export default function LorryOperatorDashboard() {
           });
 
           setStock(stockRes.data || []);
+          const pendingRes = await getMyLorryPendingPayments(user.id);
+          setPendingPayments(Number(pendingRes.data?.pending_amount || 0));
+          setTodaySales(Number(pendingRes.data?.today_sales || 0));
+          setTodayCollections(Number(pendingRes.data?.today_collections || 0));
+          setMonthSales(Number(pendingRes.data?.month_sales || 0));
         } else {
           handleLogout();
         }
@@ -100,56 +153,236 @@ export default function LorryOperatorDashboard() {
         </button>
       </div>
 
+      {/* SUMMARY CARDS */}
+      <div className="mt-6">
+        <h2 className="mb-4 text-lg font-bold text-gray-800">
+          Dashboard Overview
+        </h2>
+
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-md">
+            <p className="text-sm font-medium text-gray-500">Total Loaded</p>
+            <h2 className="mt-2 text-3xl font-bold text-blue-700">
+              {totalLoaded}
+            </h2>
+            <p className="mt-1 text-xs text-gray-400">Bottles loaded</p>
+          </div>
+
+          <div className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-md">
+            <p className="text-sm font-medium text-gray-500">
+              Total Sold / Out
+            </p>
+            <h2 className="mt-2 text-3xl font-bold text-orange-600">
+              {totalSold}
+            </h2>
+            <p className="mt-1 text-xs text-gray-400">Bottles distributed</p>
+          </div>
+
+          <div className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-md">
+            <p className="text-sm font-medium text-gray-500">
+              Available Bottles
+            </p>
+            <h2 className="mt-2 text-3xl font-bold text-green-700">
+              {totalAvailable}
+            </h2>
+            <p className="mt-1 text-xs text-gray-400">Current lorry stock</p>
+          </div>
+
+          <div className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-md">
+            <p className="text-sm font-medium text-gray-500">
+              Pending Payments
+            </p>
+            <h2 className="mt-2 text-2xl font-bold text-purple-700">
+              Rs.{" "}
+              {pendingPayments.toLocaleString("en-LK", {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}
+            </h2>
+            <p className="mt-1 text-xs text-gray-400">Outstanding amount</p>
+          </div>
+
+          <div className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-md">
+            <p className="text-sm font-medium text-gray-500">Today's Sales</p>
+            <h2 className="mt-2 text-2xl font-bold text-blue-700">
+              Rs.{" "}
+              {todaySales.toLocaleString("en-LK", {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}
+            </h2>
+            <p className="mt-1 text-xs text-gray-400">Sales today</p>
+          </div>
+
+          <div className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-md">
+            <p className="text-sm font-medium text-gray-500">
+              Today's Collections
+            </p>
+            <h2 className="mt-2 text-2xl font-bold text-green-700">
+              Rs.{" "}
+              {todayCollections.toLocaleString("en-LK", {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}
+            </h2>
+            <p className="mt-1 text-xs text-gray-400">
+              Payments received today
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-md">
+            <p className="text-sm font-medium text-gray-500">
+              This Month Sales
+            </p>
+            <h2 className="mt-2 text-2xl font-bold text-orange-700">
+              Rs.{" "}
+              {monthSales.toLocaleString("en-LK", {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}
+            </h2>
+            <p className="mt-1 text-xs text-gray-400">Monthly sales total</p>
+          </div>
+        </div>
+      </div>
+
       {/* ASSIGNED LORRY */}
       {lorry && (
-        <div className="mt-6 rounded-lg border bg-white p-5 shadow">
-          <h2 className="text-lg font-semibold">My Assigned Lorry</h2>
+        <div className="mt-7 rounded-2xl border border-slate-100 bg-white p-6 shadow-sm">
+          <div className="mb-5 flex items-center gap-3">
+            <div className="rounded-xl bg-blue-50 p-3 text-blue-700">
+              <span className="text-2xl">🚚</span>
+            </div>
+            <div>
+              <h2 className="text-lg font-bold text-slate-800">
+                My Assigned Lorry
+              </h2>
+              <p className="text-sm text-slate-500">
+                Your assigned vehicle details
+              </p>
+            </div>
+          </div>
 
-          <p className="mt-2">Lorry Number: {lorry.lorry_number}</p>
-
-          <p>Lorry Name: {lorry.lorry_name || "-"}</p>
-
-          <p>Driver: {lorry.driver_name || "-"}</p>
-
-          <p>Phone: {lorry.driver_phone || "-"}</p>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              { label: "Lorry Number", value: lorry.lorry_number },
+              { label: "Lorry Name", value: lorry.lorry_name || "-" },
+              { label: "Driver", value: lorry.driver_name || "-" },
+              { label: "Phone", value: lorry.driver_phone || "-" },
+            ].map((item) => (
+              <div key={item.label} className="rounded-xl bg-slate-50 p-4">
+                <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                  {item.label}
+                </p>
+                <p className="mt-2 font-semibold text-slate-800">
+                  {item.value}
+                </p>
+              </div>
+            ))}
+          </div>
         </div>
       )}
-      {/* MY LORRY STOCK */}
-      <div className="mt-6 rounded-lg border bg-white p-5 shadow">
-        <h2 className="text-lg font-semibold text-blue-900">My Lorry Stock</h2>
 
-        <div className="mt-4 overflow-x-auto">
+      {/* PRODUCT STOCK CHART */}
+      <div className="mt-7 w-full rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
+        <div className="mb-5">
+          <h2 className="text-lg font-bold text-slate-800">
+            Available Stock by Product
+          </h2>
+          <p className="mt-1 text-sm text-slate-500">
+            Current available bottle quantities
+          </p>
+        </div>
+
+        <div className="h-80 w-full">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart
+              data={productStock}
+              margin={{ top: 10, right: 20, left: 0, bottom: 10 }}
+              barCategoryGap="45%"
+            >
+              <CartesianGrid
+                strokeDasharray="3 3"
+                vertical={false}
+                stroke="#e2e8f0"
+              />
+              <XAxis dataKey="name" tick={{ fontSize: 12, fill: "#64748b" }} />
+              <YAxis
+                allowDecimals={false}
+                tick={{ fontSize: 12, fill: "#64748b" }}
+              />
+              <Tooltip />
+              <Bar
+                dataKey="available"
+                fill="#2563eb"
+                name="Available Stock"
+                maxBarSize={45}
+                radius={[6, 6, 0, 0]}
+              />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+
+      {/* MY LORRY STOCK */}
+      <div className="mt-7 overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
+        <div className="border-b border-slate-100 p-5">
+          <h2 className="text-lg font-bold text-slate-800">My Lorry Stock</h2>
+          <p className="mt-1 text-sm text-slate-500">
+            Detailed stock information
+          </p>
+        </div>
+
+        <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left">
             <thead>
-              <tr className="bg-gray-100">
-                <th className="border p-3">Owner</th>
-                <th className="border p-3">Product</th>
-                <th className="border p-3">Size</th>
-                <th className="border p-3">Batch Number</th>
-                <th className="border p-3">Loaded Quantity</th>
-                <th className="border p-3">Sold / Out</th>
-                <th className="border p-3">Available</th>
+              <tr className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                <th className="whitespace-nowrap px-5 py-4">Owner</th>
+                <th className="whitespace-nowrap px-5 py-4">Product</th>
+                <th className="whitespace-nowrap px-5 py-4">Size</th>
+                <th className="whitespace-nowrap px-5 py-4">Batch Number</th>
+                <th className="whitespace-nowrap px-5 py-4">Loaded Quantity</th>
+                <th className="whitespace-nowrap px-5 py-4">Sold / Out</th>
+                <th className="whitespace-nowrap px-5 py-4">Available</th>
               </tr>
             </thead>
 
-            <tbody>
+            <tbody className="divide-y divide-slate-100">
               {groupedStock.length > 0 ? (
                 groupedStock.map((item) => (
-                  <tr key={item.lorry_stock_id}>
-                    <td className="border p-3">{item.owner_type}</td>
-                    <td className="border p-3">{item.product_name}</td>
-                    <td className="border p-3">{item.size}</td>
-                    <td className="border p-3">{item.batch_number}</td>
-                    <td className="border p-3">{item.quantity_in}</td>
-                    <td className="border p-3">{item.quantity_out}</td>
-                    <td className="border p-3 font-semibold">
+                  <tr
+                    key={item.lorry_stock_id}
+                    className="transition hover:bg-slate-50"
+                  >
+                    <td className="whitespace-nowrap px-5 py-4 text-sm text-slate-600">
+                      {item.owner_type}
+                    </td>
+                    <td className="whitespace-nowrap px-5 py-4 text-sm font-semibold text-slate-800">
+                      {item.product_name}
+                    </td>
+                    <td className="whitespace-nowrap px-5 py-4 text-sm text-slate-600">
+                      {item.size}
+                    </td>
+                    <td className="whitespace-nowrap px-5 py-4 text-sm text-slate-600">
+                      {item.batch_number}
+                    </td>
+                    <td className="px-5 py-4 text-sm text-slate-700">
+                      {item.quantity_in}
+                    </td>
+                    <td className="px-5 py-4 text-sm text-orange-600">
+                      {item.quantity_out}
+                    </td>
+                    <td className="px-5 py-4 text-sm font-bold text-green-700">
                       {item.current_balance}
                     </td>
                   </tr>
                 ))
               ) : (
                 <tr>
-                  <td colSpan="7" className="border p-4 text-center">
+                  <td
+                    colSpan="7"
+                    className="px-5 py-10 text-center text-sm text-slate-500"
+                  >
                     No stock available
                   </td>
                 </tr>
@@ -158,6 +391,7 @@ export default function LorryOperatorDashboard() {
           </table>
         </div>
       </div>
+
     </div>
   );
 }
