@@ -31,6 +31,11 @@ export default function LorryOperatorSidebar({ open, setOpen }) {
       path: "/lorry-operator/payments",
       icon: Banknote,
     },
+     {
+      name: "Customer",
+      path: "/lorry-operator/payments",
+      icon: Banknote,
+    },
   ];
 
   return (

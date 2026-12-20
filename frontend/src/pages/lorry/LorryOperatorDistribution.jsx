@@ -14,8 +14,7 @@ const emptyItem = {
   filling_id: "",
   stock_size: "",
   product_id: "",
-  lorry_stock_id: "",
-  quantity: "",
+  selected_batches: [],
   unit_price: "",
 };
 
@@ -33,6 +32,7 @@ export default function LorryOperatorDistribution() {
     customer_id: "",
     distribution_date: new Date().toLocaleDateString("en-CA"),
     book_invoice_no: "",
+    payment_method: "Cash",
     remarks: "",
   });
 
@@ -97,34 +97,39 @@ export default function LorryOperatorDistribution() {
           updated.filling_id = "";
           updated.stock_size = "";
           updated.product_id = "";
-          updated.lorry_stock_id = "";
-          updated.quantity = "";
+          updated.selected_batches = [];
         }
 
         if (field === "filling_id") {
           updated.stock_size = "";
           updated.product_id = "";
-          updated.lorry_stock_id = "";
-          updated.quantity = "";
+          updated.selected_batches = [];
         }
 
         if (field === "stock_size") {
           updated.product_id = "";
-          updated.lorry_stock_id = "";
-          updated.quantity = "";
+          updated.selected_batches = [];
         }
 
         if (field === "product_id") {
-          updated.lorry_stock_id = "";
-          updated.quantity = "";
+          updated.selected_batches = [];
         }
 
-        if (field === "lorry_stock_id") {
-          const selectedStock = stock.find(
-            (s) => String(s.lorry_stock_id) === String(value),
-          );
+        if (field === "selected_batches") {
+          updated.selected_batches = value.map((batch) => {
+            const previousBatch = item.selected_batches.find(
+              (b) =>
+                String(b.lorry_stock_id) ===
+                String(batch.value ?? batch.lorry_stock_id),
+            );
 
-          updated.quantity = selectedStock ? "" : "";
+            return {
+              lorry_stock_id: batch.value ?? batch.lorry_stock_id,
+              batch_number: batch.label ?? batch.batch_number,
+              current_balance: batch.current_balance,
+              quantity: previousBatch?.quantity ?? batch.quantity ?? "",
+            };
+          });
         }
 
         return updated;
@@ -179,23 +184,21 @@ export default function LorryOperatorDistribution() {
         validation[`product_${index}`] = "Product required";
       }
 
-      if (!item.lorry_stock_id) {
-        validation[`batch_${index}`] = "Batch required";
+      if (!item.selected_batches || item.selected_batches.length === 0) {
+        validation[`batch_${index}`] = "Select at least one batch";
       }
 
-      const selectedStock = stock.find(
-        (s) => String(s.lorry_stock_id) === String(item.lorry_stock_id),
-      );
+      item.selected_batches.forEach((batch) => {
+        const quantity = Number(batch.quantity);
 
-      if (!item.quantity || Number(item.quantity) <= 0) {
-        validation[`quantity_${index}`] = "Valid quantity required";
-      } else if (
-        selectedStock &&
-        Number(item.quantity) > Number(selectedStock.current_balance)
-      ) {
-        validation[`quantity_${index}`] =
-          `Maximum available quantity is ${selectedStock.current_balance}`;
-      }
+        if (!batch.quantity || !Number.isInteger(quantity) || quantity <= 0) {
+          validation[`quantity_${index}_${batch.lorry_stock_id}`] =
+            "Valid quantity required";
+        } else if (quantity > Number(batch.current_balance)) {
+          validation[`quantity_${index}_${batch.lorry_stock_id}`] =
+            `Maximum available quantity is ${batch.current_balance}`;
+        }
+      });
 
       if (
         item.unit_price === "" ||
@@ -205,7 +208,7 @@ export default function LorryOperatorDistribution() {
         validation[`price_${index}`] = "Valid unit price required";
       }
     });
-        // CHECK SAME PRODUCT + SIZE UNIT PRICE
+    // CHECK SAME PRODUCT + SIZE UNIT PRICE
     const priceByProductSize = new Map();
 
     items.forEach((item, index) => {
@@ -241,7 +244,6 @@ export default function LorryOperatorDistribution() {
     });
 
     return validation;
-
   };
 
   // SUBMIT
@@ -265,15 +267,18 @@ export default function LorryOperatorDistribution() {
         customer_id: Number(formData.customer_id),
         distribution_date: formData.distribution_date,
         book_invoice_no: formData.book_invoice_no || null,
+        payment_method: formData.payment_method,
         remarks: formData.remarks || null,
 
-        items: items.map((item) => ({
-          lorry_stock_id: Number(item.lorry_stock_id),
-          owner_type: item.stock_owner,
-          product_id: Number(item.product_id),
-          quantity: Number(item.quantity),
-          unit_price: Number(item.unit_price),
-        })),
+        items: items.flatMap((item) =>
+          item.selected_batches.map((batch) => ({
+            lorry_stock_id: Number(batch.lorry_stock_id),
+            owner_type: item.stock_owner,
+            product_id: Number(item.product_id),
+            quantity: Number(batch.quantity),
+            unit_price: Number(item.unit_price),
+          })),
+        ),
       };
 
       await createLorryDistribution(payload);
@@ -291,6 +296,15 @@ export default function LorryOperatorDistribution() {
       setSaving(false);
     }
   };
+
+  const grandTotal = items.reduce((total, item) => {
+    const quantity = item.selected_batches.reduce(
+      (sum, batch) => sum + Number(batch.quantity || 0),
+      0,
+    );
+
+    return total + quantity * (Number(item.unit_price) || 0);
+  }, 0);
 
   // LOADING
   if (loading) {
@@ -491,10 +505,6 @@ export default function LorryOperatorDistribution() {
                   Number(s.current_balance) > 0,
               );
 
-              const selectedBatch = stock.find(
-                (s) => String(s.lorry_stock_id) === String(item.lorry_stock_id),
-              );
-
               return (
                 <div
                   key={index}
@@ -660,36 +670,36 @@ export default function LorryOperatorDistribution() {
                     )}
                   </div>
 
-                  {/* BATCH */}
+                  {/* BATCH MULTI SELECT */}
                   <div className="mt-4">
                     <label className="mb-1.5 block text-sm font-medium text-gray-700">
-                      Batch Number *
+                      Batch Numbers *
                     </label>
 
-                    <select
-                      value={item.lorry_stock_id}
-                      onChange={(e) =>
+                    <Select
+                      isMulti
+                      options={batches.map((batch) => ({
+                        value: batch.lorry_stock_id,
+                        label: batch.batch_number,
+                        current_balance: batch.current_balance,
+                      }))}
+                      value={item.selected_batches.map((batch) => ({
+                        value: batch.lorry_stock_id,
+                        label: batch.batch_number,
+                        current_balance: batch.current_balance,
+                      }))}
+                      onChange={(selected) =>
                         handleItemChange(
                           index,
-                          "lorry_stock_id",
-                          e.target.value,
+                          "selected_batches",
+                          selected || [],
                         )
                       }
-                      disabled={!item.product_id}
-                      className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm disabled:bg-gray-100"
-                    >
-                      <option value="">Select available batch</option>
-
-                      {batches.map((batch) => (
-                        <option
-                          key={batch.lorry_stock_id}
-                          value={batch.lorry_stock_id}
-                        >
-                          {batch.batch_number} — Available:{" "}
-                          {batch.current_balance}
-                        </option>
-                      ))}
-                    </select>
+                      placeholder="Select batches..."
+                      isSearchable
+                      isClearable
+                      isDisabled={!item.product_id}
+                    />
 
                     {errors[`batch_${index}`] && (
                       <p className="mt-1 text-xs text-red-500">
@@ -698,63 +708,140 @@ export default function LorryOperatorDistribution() {
                     )}
                   </div>
 
-                  {/* AVAILABLE QUANTITY */}
-                  {selectedBatch && (
-                    <div className="mt-3 rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">
-                      Available Quantity:{" "}
-                      <strong>{selectedBatch.current_balance}</strong>
+                  {/* SELECTED BATCH QUANTITIES */}
+                  {item.selected_batches.length > 0 && (
+                    <div className="mt-4 space-y-3">
+                      <h4 className="font-medium text-gray-700">
+                        Enter Quantity for Each Batch
+                      </h4>
+
+                      {item.selected_batches.map((batch, batchIndex) => (
+                        <div
+                          key={batch.lorry_stock_id}
+                          className="grid grid-cols-1 gap-3 rounded-lg border border-gray-200 bg-gray-50 p-3 md:grid-cols-2"
+                        >
+                          <div>
+                            <p className="font-medium text-gray-800">
+                              Batch: {batch.batch_number}
+                            </p>
+                            <p className="text-sm text-green-700">
+                              Available: {batch.current_balance}
+                            </p>
+                          </div>
+
+                          <div>
+                            <label className="mb-1 block text-sm font-medium text-gray-700">
+                              Quantity *
+                            </label>
+
+                            <input
+                              type="number"
+                              min="1"
+                              max={batch.current_balance}
+                              value={batch.quantity}
+                              onChange={(e) => {
+                                const quantity = e.target.value;
+                                const max = Number(batch.current_balance);
+                                const errorKey = `quantity_${index}_${batch.lorry_stock_id}`;
+
+                                setItems((prev) =>
+                                  prev.map((row, rowIndex) =>
+                                    rowIndex !== index
+                                      ? row
+                                      : {
+                                          ...row,
+                                          selected_batches:
+                                            row.selected_batches.map((b) =>
+                                              String(b.lorry_stock_id) ===
+                                              String(batch.lorry_stock_id)
+                                                ? { ...b, quantity }
+                                                : b,
+                                            ),
+                                        },
+                                  ),
+                                );
+
+                                setErrors((prev) => {
+                                  const next = { ...prev };
+
+                                  if (
+                                    quantity !== "" &&
+                                    Number(quantity) > max
+                                  ) {
+                                    next[errorKey] =
+                                      `Maximum available quantity is ${max}`;
+                                  } else {
+                                    delete next[errorKey];
+                                  }
+
+                                  return next;
+                                });
+                              }}
+                              placeholder="Enter quantity"
+                              className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm"
+                            />
+
+                            {errors[
+                              `quantity_${index}_${batch.lorry_stock_id}`
+                            ] && (
+                              <p className="mt-1 text-xs text-red-500">
+                                {
+                                  errors[
+                                    `quantity_${index}_${batch.lorry_stock_id}`
+                                  ]
+                                }
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   )}
 
-                  {/* QUANTITY AND PRICE */}
-                  <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
-                    <div>
-                      <label className="mb-1.5 block text-sm font-medium text-gray-700">
-                        Quantity *
-                      </label>
+                  {/* UNIT PRICE */}
+                  <div className="mt-4">
+                    <label className="mb-1.5 block text-sm font-medium text-gray-700">
+                      Unit Price *
+                    </label>
 
-                      <input
-                        type="number"
-                        min="1"
-                        max={selectedBatch?.current_balance || undefined}
-                        value={item.quantity}
-                        onChange={(e) =>
-                          handleItemChange(index, "quantity", e.target.value)
-                        }
-                        placeholder="Enter quantity"
-                        disabled={!selectedBatch}
-                        className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm disabled:bg-gray-100"
-                      />
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={item.unit_price}
+                      onChange={(e) =>
+                        handleItemChange(index, "unit_price", e.target.value)
+                      }
+                      placeholder="Enter unit price"
+                      className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm"
+                    />
 
-                      {errors[`quantity_${index}`] && (
-                        <p className="mt-1 text-xs text-red-500">
-                          {errors[`quantity_${index}`]}
-                        </p>
-                      )}
-                    </div>
+                    {errors[`price_${index}`] && (
+                      <p className="mt-1 text-xs text-red-500">
+                        {errors[`price_${index}`]}
+                      </p>
+                    )}
+                  </div>
 
-                    <div>
-                      <label className="mb-1.5 block text-sm font-medium text-gray-700">
-                        Unit Price *
-                      </label>
+                  {/* ITEM TOTAL */}
+                  <div className="mt-4 rounded-lg border border-blue-200 bg-blue-50 p-4">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-gray-700">
+                        Item Total
+                      </span>
 
-                      <input
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        value={item.unit_price}
-                        onChange={(e) =>
-                          handleItemChange(index, "unit_price", e.target.value)
-                        }
-                        placeholder="Enter unit price"
-                        className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm"
-                      />
-
-                      {errors[`price_${index}`] && (
-                        <p className="mt-1 text-xs text-red-500">
-                          {errors[`price_${index}`]}
-                        </p>
-                      )}
+                      <span className="text-lg font-bold text-blue-700">
+                        Rs.{" "}
+                        {(
+                          item.selected_batches.reduce(
+                            (sum, batch) => sum + Number(batch.quantity || 0),
+                            0,
+                          ) * (Number(item.unit_price) || 0)
+                        ).toLocaleString("en-LK", {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })}
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -771,6 +858,42 @@ export default function LorryOperatorDistribution() {
             <span className="text-lg">+</span>
             Add Another Product
           </button>
+          {/* GRAND TOTAL */}
+          <div className="mt-6 rounded-xl border-2 border-green-200 bg-green-50 p-5">
+            <div className="flex justify-between items-center">
+              <div>
+                <h3 className="text-lg font-bold text-gray-800">Grand Total</h3>
+                <p className="text-sm text-gray-500">
+                  Total of all distribution items
+                </p>
+              </div>
+
+              <span className="text-2xl font-bold text-green-700">
+                Rs.{" "}
+                {grandTotal.toLocaleString("en-LK", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}
+              </span>
+            </div>
+          </div>
+          {/* PAYMENT METHOD */}
+          <div className="mt-6">
+            <label className="block text-sm font-medium mb-1">
+              Payment Method
+            </label>
+
+            <select
+              name="payment_method"
+              value={formData.payment_method}
+              onChange={handleChange}
+              className="w-full border rounded-lg px-3 py-2"
+            >
+              <option value="Cash">Cash</option>
+              <option value="Cheque">Cheque</option>
+              <option value="Bank">Bank</option>
+            </select>
+          </div>
 
           {/* REMARKS */}
           <div className="mt-6">

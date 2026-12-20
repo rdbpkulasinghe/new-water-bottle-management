@@ -39,6 +39,12 @@ export default function LorryOperatorStock() {
     <div className="p-6">
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-bold">Lorry Stock</h1>
+        <button
+          onClick={() => (window.location.href = "/lorry-operator/shop-return")}
+          className="bg-green-600 text-white px-5 py-2 rounded-lg hover:bg-green-700"
+        >
+          + Shop Return
+        </button>
 
         <button
           onClick={() =>

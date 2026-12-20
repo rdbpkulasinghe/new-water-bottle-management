@@ -83,3 +83,14 @@ export const getMyLorryPayments = (userId) =>
 
 export const updateMyLorryPayment = (id, data) =>
   api.put(`${API}/my-payments/${id}`, data);
+
+
+export const deleteMyLorryDistribution = (id, userId) =>
+  api.delete(`${API}/my-distributions/${id}`, {
+    params: { user_id: userId },
+  });
+
+
+  // Create Lorry Shop Return
+export const createLorryShopReturn = (data) =>
+  api.post(`${API}/shop-return`, data);

@@ -26,6 +26,7 @@ import LorryOperatorDistribution from "./pages/lorry/LorryOperatorDistribution";
 import LorryOperatorDistributions from "./pages/lorry/LorryOperatorDistributions";
 import LorryOperatorEditDistribution from "./pages/lorry/LorryOperatorEditDistribution";
 import LorryOperatorPayments from "./pages/lorry/LorryOperatorPayments";
+import LorryOperatorShopReturn from "./pages/lorry/LorryOperatorShopReturn";
 
 // ADMIN
 import AdminDashboard from "./pages/admin/Dashboard";
@@ -111,6 +112,16 @@ function App() {
             <LorryOperatorRoute>
               <LorryOperatorLayout>
                 <LorryOperatorStock />
+              </LorryOperatorLayout>
+            </LorryOperatorRoute>
+          }
+        />
+        <Route
+          path="/lorry-operator/shop-return"
+          element={
+            <LorryOperatorRoute>
+              <LorryOperatorLayout>
+                <LorryOperatorShopReturn />
               </LorryOperatorLayout>
             </LorryOperatorRoute>
           }

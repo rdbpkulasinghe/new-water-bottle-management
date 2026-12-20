@@ -42,7 +42,7 @@ export default function DistributionForm({
       filling_id: "",
       stock_size: "",
       product_id: "",
-      batch_number: "",
+      selected_batches: [],
       quantity: "",
       unit_price: "",
     },
@@ -126,8 +126,18 @@ export default function DistributionForm({
 
             allocations: item.allocations || [],
 
-            batch_number:
-              item.allocations?.[0]?.batch_number || item.batch_number || "",
+            selected_batches: (item.allocations || []).map((allocation) => {
+              const batch = batchWiseStock.find(
+                (b) => String(b.stock_id) === String(allocation.stock_id),
+              );
+
+              return {
+                stock_id: allocation.stock_id,
+                batch_number: allocation.batch_number,
+                current_balance: batch?.current_balance || 0,
+                quantity: Number(allocation.quantity) || "",
+              };
+            }),
 
             quantity: Number(item.quantity) || "",
             unit_price: item.unit_price || "",
@@ -135,7 +145,7 @@ export default function DistributionForm({
         }),
       );
     }
-  }, [editing, finishedGoods]);
+  }, [editing, finishedGoods, batchWiseStock]);
   // =====================================
   // INPUT CHANGE
   // =====================================
@@ -153,8 +163,26 @@ export default function DistributionForm({
 
   const handleItemChange = (index, field, value) => {
     const data = [...items];
+    const updated = { ...data[index] };
 
-    data[index][field] = value;
+    if (field === "selected_batches") {
+      updated.selected_batches = (value || []).map((batch) => {
+        const previousBatch = updated.selected_batches.find(
+          (b) => String(b.stock_id) === String(batch.value ?? batch.stock_id),
+        );
+
+        return {
+          stock_id: batch.value ?? batch.stock_id,
+          batch_number: batch.label ?? batch.batch_number,
+          current_balance: batch.current_balance,
+          quantity: batch.quantity ?? previousBatch?.quantity ?? "",
+        };
+      });
+    } else {
+      updated[field] = value;
+    }
+
+    data[index] = updated;
 
     // =====================================
     // OWNER CHANGE
@@ -166,6 +194,7 @@ export default function DistributionForm({
       data[index].stock_size = "";
       data[index].product_id = "";
       data[index].quantity = "";
+      data[index].selected_batches = [];
     }
 
     // =====================================
@@ -178,6 +207,7 @@ export default function DistributionForm({
       data[index].product_id = "";
       data[index].stock_customer_id = "";
       data[index].quantity = "";
+      data[index].selected_batches = [];
 
       if (value) {
         const fillingStock = finishedGoods.filter(
@@ -211,6 +241,7 @@ export default function DistributionForm({
 
       // Do not auto quantity for company/customer
       data[index].quantity = "";
+      data[index].selected_batches = [];
 
       // ONLY FILLING
       if (
@@ -241,6 +272,8 @@ export default function DistributionForm({
     // =====================================
 
     if (field === "product_id") {
+      data[index].selected_batches = [];
+
       const selected = finishedGoods.find((p) => {
         const sameProduct = String(p.product_id) === String(value);
 
@@ -348,7 +381,7 @@ export default function DistributionForm({
         filling_id: "",
         stock_size: "",
         product_id: "",
-        batch_number: "",
+        selected_batches: [],
         quantity: "",
         unit_price: "",
       },
@@ -416,11 +449,31 @@ export default function DistributionForm({
       if (!item.product_id) {
         e[`product_${i}`] = "Product required";
       }
-      if (batchSelectionMode === "MANUAL" && !item.batch_number) {
-        e[`batch_${i}`] = "Batch number required";
+      if (
+        batchSelectionMode === "MANUAL" &&
+        (!item.selected_batches || item.selected_batches.length === 0)
+      ) {
+        e[`batch_${i}`] = "At least one batch is required";
       }
 
-      if (!item.quantity) {
+      if (batchSelectionMode === "MANUAL") {
+        item.selected_batches?.forEach((batch, batchIndex) => {
+          if (!batch.quantity || Number(batch.quantity) <= 0) {
+            e[`batch_quantity_${i}_${batchIndex}`] =
+              `Quantity required for batch ${batch.batch_number}`;
+          }
+
+          if (Number(batch.quantity) > Number(batch.current_balance)) {
+            e[`batch_quantity_${i}_${batchIndex}`] =
+              `Quantity exceeds available balance for ${batch.batch_number}`;
+          }
+        });
+      }
+
+      if (
+        batchSelectionMode !== "MANUAL" &&
+        (!item.quantity || Number(item.quantity) <= 0)
+      ) {
         e[`quantity_${i}`] = "Quantity required";
       }
 
@@ -457,9 +510,17 @@ export default function DistributionForm({
 
         items: items.map((item) => ({
           product_id: Number(item.product_id),
-          batch_number: item.batch_number || null,
 
-          allocations: item.allocations || [],
+          batch_number: null,
+
+          allocations:
+            batchSelectionMode === "MANUAL"
+              ? item.selected_batches.map((batch) => ({
+                  stock_id: Number(batch.stock_id),
+                  batch_number: batch.batch_number,
+                  quantity: Number(batch.quantity),
+                }))
+              : item.allocations || [],
 
           customer_id:
             item.stock_owner === "CUSTOMER"
@@ -468,7 +529,14 @@ export default function DistributionForm({
 
           filling_id: item.stock_owner === "FILLING" ? item.filling_id : null,
 
-          quantity: Number(item.quantity),
+          quantity:
+            batchSelectionMode === "MANUAL"
+              ? item.selected_batches.reduce(
+                  (total, batch) => total + Number(batch.quantity || 0),
+                  0,
+                )
+              : Number(item.quantity),
+
           unit_price: Number(item.unit_price),
         })),
       };
@@ -536,7 +604,14 @@ export default function DistributionForm({
   // =====================================
 
   const grandTotal = items.reduce((total, item) => {
-    const quantity = Number(item.quantity) || 0;
+    const quantity =
+      batchSelectionMode === "MANUAL"
+        ? item.selected_batches.reduce(
+            (sum, batch) => sum + Number(batch.quantity || 0),
+            0,
+          )
+        : Number(item.quantity) || 0;
+
     const unitPrice = Number(item.unit_price) || 0;
 
     return total + quantity * unitPrice;
@@ -1012,6 +1087,7 @@ export default function DistributionForm({
 
                         data[index].product_id =
                           selectedStock?.product_id || "";
+                        data[index].selected_batches = [];
 
                         data[index].stock_customer_id =
                           selectedStock?.customer_id || "";
@@ -1087,30 +1163,30 @@ export default function DistributionForm({
                     </label>
 
                     {batchSelectionMode === "MANUAL" ? (
-                      <select
-                        value={item.batch_number}
-                        onChange={(e) =>
+                      <Select
+                        isMulti
+                        options={availableBatches.map((batch) => ({
+                          value: batch.stock_id,
+                          label: batch.batch_number,
+                          current_balance: batch.current_balance,
+                        }))}
+                        value={item.selected_batches.map((batch) => ({
+                          value: batch.stock_id,
+                          label: batch.batch_number,
+                          current_balance: batch.current_balance,
+                        }))}
+                        onChange={(selected) =>
                           handleItemChange(
                             index,
-                            "batch_number",
-                            e.target.value,
+                            "selected_batches",
+                            selected || [],
                           )
                         }
-                        disabled={!item.product_id}
-                        className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm"
-                      >
-                        <option value="">Select available batch</option>
-
-                        {availableBatches.map((batch) => (
-                          <option
-                            key={batch.stock_id}
-                            value={batch.batch_number}
-                          >
-                            {batch.batch_number} — Available:{" "}
-                            {batch.current_balance}
-                          </option>
-                        ))}
-                      </select>
+                        placeholder="Select batches..."
+                        isSearchable
+                        isClearable
+                        isDisabled={!item.product_id}
+                      />
                     ) : (
                       <p className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2.5 text-sm text-blue-700">
                         Automatic FIFO — System will select the oldest available
@@ -1132,34 +1208,62 @@ export default function DistributionForm({
 
                     <div>
                       <label className="mb-1.5 block text-sm font-medium text-gray-700">
-                        Quantity <span className="text-red-500">*</span>
+                        Batch Quantities <span className="text-red-500">*</span>
                       </label>
 
-                      <input
-                        type="number"
-                        min="1"
-                        placeholder="Enter quantity"
-                        value={item.quantity}
-                        onChange={(e) =>
-                          handleItemChange(index, "quantity", e.target.value)
-                        }
-                        disabled={item.stock_owner === "FILLING"}
-                        className={`w-full rounded-lg border px-3 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500 ${
-                          errors[`quantity_${index}`]
-                            ? "border-red-400"
-                            : "border-gray-300"
-                        }`}
-                      />
+                      {item.selected_batches.length > 0 ? (
+                        <div className="space-y-3">
+                          {item.selected_batches.map((batch, batchIndex) => (
+                            <div
+                              key={batch.stock_id}
+                              className="rounded-lg border border-gray-200 p-3"
+                            >
+                              <p className="mb-2 text-sm font-medium text-gray-700">
+                                {batch.batch_number}
+                                <span className="ml-2 text-xs text-gray-500">
+                                  Available: {batch.current_balance}
+                                </span>
+                              </p>
 
-                      {item.stock_owner === "FILLING" && item.quantity && (
-                        <p className="mt-1 text-xs text-green-600">
-                          Available filling stock automatically loaded
-                        </p>
-                      )}
+                              <input
+                                type="number"
+                                min="1"
+                                max={batch.current_balance}
+                                placeholder="Enter quantity"
+                                value={batch.quantity}
+                                onChange={(e) => {
+                                  const updatedBatches =
+                                    item.selected_batches.map((b, i) =>
+                                      i === batchIndex
+                                        ? { ...b, quantity: e.target.value }
+                                        : b,
+                                    );
 
-                      {errors[`quantity_${index}`] && (
-                        <p className="mt-1 text-xs text-red-500">
-                          {errors[`quantity_${index}`]}
+                                  handleItemChange(
+                                    index,
+                                    "selected_batches",
+                                    updatedBatches,
+                                  );
+                                }}
+                                className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm"
+                              />
+                              {errors[
+                                `batch_quantity_${index}_${batchIndex}`
+                              ] && (
+                                <p className="mt-1 text-xs text-red-500">
+                                  {
+                                    errors[
+                                      `batch_quantity_${index}_${batchIndex}`
+                                    ]
+                                  }
+                                </p>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-sm text-gray-500">
+                          Select batches to enter quantities.
                         </p>
                       )}
                     </div>
@@ -1203,7 +1307,13 @@ export default function DistributionForm({
                       <span className="text-lg font-bold text-blue-700">
                         Rs.{" "}
                         {(
-                          (Number(item.quantity) || 0) *
+                          (batchSelectionMode === "MANUAL"
+                            ? item.selected_batches.reduce(
+                                (total, batch) =>
+                                  total + Number(batch.quantity || 0),
+                                0,
+                              )
+                            : Number(item.quantity) || 0) *
                           (Number(item.unit_price) || 0)
                         ).toLocaleString("en-LK", {
                           minimumFractionDigits: 2,
