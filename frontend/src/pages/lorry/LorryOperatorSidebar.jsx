@@ -4,6 +4,7 @@ import {
   Warehouse,
   Truck,
   Banknote,
+  Users,
   X,
 } from "lucide-react";
 
@@ -21,7 +22,7 @@ export default function LorryOperatorSidebar({ open, setOpen }) {
       path: "/lorry-operator/stock",
       icon: Warehouse,
     },
-        {
+    {
       name: "Distribution",
       path: "/lorry-operator/distributions",
       icon: Truck,
@@ -31,10 +32,10 @@ export default function LorryOperatorSidebar({ open, setOpen }) {
       path: "/lorry-operator/payments",
       icon: Banknote,
     },
-     {
+    {
       name: "Customer",
-      path: "/lorry-operator/payments",
-      icon: Banknote,
+      path: "/lorry-operator/customer",
+      icon: Users,
     },
   ];
 
