@@ -53,7 +53,7 @@ export default function Navbar({ toggleSidebar }) {
             font-semibold
           "
         >
-          SISILMIN Water System
+          JOJO Water System
         </h2>
       </div>
 

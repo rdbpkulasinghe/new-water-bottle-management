@@ -114,7 +114,7 @@ export default function LorryOperatorDistributions() {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold text-gray-900">
-              SISILMIN Water System
+              JOJO Water System
             </h1>
             <h2 className="mt-3 text-xl font-bold text-gray-800">
               Distribution
