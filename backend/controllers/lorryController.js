@@ -2057,6 +2057,91 @@ const createLorryShopReturn = async (req, res) => {
   }
 };
 
+const getMyLorryPendingPayments = async (req, res) => {
+  try {
+    const { user_id } = req.query;
+
+    if (!user_id) {
+      return res.status(400).json({
+        message: "User ID is required",
+      });
+    }
+
+    const [rows] = await db.query(
+      `
+      SELECT
+        COALESCE(SUM(
+          CASE
+            WHEN DATE(d.distribution_date) = CURDATE()
+            THEN i.grand_total ELSE 0
+          END
+        ), 0) AS today_sales,
+
+        COALESCE(SUM(
+          CASE
+            WHEN MONTH(d.distribution_date) = MONTH(CURDATE())
+             AND YEAR(d.distribution_date) = YEAR(CURDATE())
+            THEN i.grand_total ELSE 0
+          END
+        ), 0) AS month_sales,
+
+        COALESCE(SUM(
+          CASE
+            WHEN p.payment_status = 'PENDING'
+            THEN i.grand_total ELSE 0
+          END
+        ), 0) AS pending_amount,
+
+        COALESCE(SUM(
+          CASE
+            WHEN p.payment_status = 'PAID'
+             AND p.paid_date = CURDATE()
+            THEN i.grand_total ELSE 0
+          END
+        ), 0) AS today_collections
+
+      FROM distribution d
+
+      JOIN invoice i
+        ON i.distribution_id = d.distribution_id
+        AND i.is_active = 1
+
+      LEFT JOIN payments p
+        ON p.distribution_id = d.distribution_id
+        AND p.is_active = 1
+
+      WHERE d.is_active = 1
+
+        AND EXISTS (
+          SELECT 1
+          FROM distribution_items di
+          JOIN lorry_stock ls
+            ON ls.lorry_stock_id = di.lorry_stock_id
+          JOIN lorry_operator_assignment a
+            ON a.lorry_id = ls.lorry_id
+          WHERE di.distribution_id = d.distribution_id
+            AND di.is_active = 1
+            AND a.user_id = ?
+        )
+      `,
+      [user_id],
+    );
+
+    return res.json({
+      today_sales: Number(rows[0].today_sales || 0),
+      today_collections: Number(rows[0].today_collections || 0),
+      pending_amount: Number(rows[0].pending_amount || 0),
+      month_sales: Number(rows[0].month_sales || 0),
+    });
+  } catch (error) {
+    console.error("Lorry Payment Summary Error:", error);
+
+    return res.status(500).json({
+      message: error.message,
+    });
+  }
+};
+
 module.exports = {
   createLorry,
   getLorries,
@@ -2080,4 +2165,5 @@ module.exports = {
   getMyLorryPayments,
   updateMyLorryPayment,
   createLorryShopReturn,
+  getMyLorryPendingPayments,
 };
