@@ -133,8 +133,7 @@ const createDistribution = async (req, res) => {
   try {
     await connection.beginTransaction();
 
-    const { customer_id, distribution_date, book_invoice_no, remarks, items } =
-      req.body;
+    const { customer_id, book_invoice_no, remarks, items } = req.body;
 
     // =================================================
     // VALIDATE ITEMS
@@ -151,16 +150,16 @@ const createDistribution = async (req, res) => {
     const [result] = await connection.query(
       `
       INSERT INTO distribution
-      (
-        customer_id,
-        distribution_date,
-        book_invoice_no,
-        remarks,
-        is_active
-      )
-      VALUES (?, ?, ?, ?, 1)
+(
+  customer_id,
+  distribution_date,
+  book_invoice_no,
+  remarks,
+  is_active
+)
+VALUES (?, CURDATE(), ?, ?, 1)
       `,
-      [customer_id, distribution_date, book_invoice_no, remarks],
+      [customer_id, book_invoice_no, remarks],
     );
 
     const distribution_id = result.insertId;
@@ -941,8 +940,7 @@ const updateDistribution = async (req, res) => {
 
     const { id } = req.params;
 
-    const { customer_id, distribution_date, book_invoice_no, remarks, items } =
-      req.body;
+    const { customer_id, book_invoice_no, remarks, items } = req.body;
 
     // =================================================
     // VALIDATE ITEMS
@@ -1032,13 +1030,13 @@ const updateDistribution = async (req, res) => {
 
       SET
         customer_id = ?,
-        distribution_date = ?,
+       
         book_invoice_no = ?,
         remarks = ?
 
       WHERE distribution_id = ?
       `,
-      [customer_id, distribution_date, book_invoice_no, remarks, id],
+      [customer_id, book_invoice_no, remarks, id],
     );
 
     // =================================================
