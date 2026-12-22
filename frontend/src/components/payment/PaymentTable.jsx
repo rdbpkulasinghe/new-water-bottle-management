@@ -1,4 +1,4 @@
-import { deletePayment } from "../../api/paymentApi";
+//import { deletePayment } from "../../api/paymentApi";
 
 export default function PaymentTable({ payments, onEdit }) {
   const formatDate = (date) => {
@@ -12,13 +12,13 @@ export default function PaymentTable({ payments, onEdit }) {
     });
   };
 
-  const handleDelete = async (id) => {
+  /* const handleDelete = async (id) => {
     if (!window.confirm("Delete payment?")) return;
 
     await deletePayment(id);
 
     window.location.reload();
-  };
+  };*/
 
   return (
     <div className="bg-white rounded-xl shadow overflow-hidden">
@@ -35,7 +35,13 @@ export default function PaymentTable({ payments, onEdit }) {
 
             <th className="p-3 text-left">Method</th>
 
-            <th className="p-3 text-left">Cheque</th>
+            <th className="p-3 text-left">Cheque No</th>
+
+            <th className="p-3 text-left">Cheque Received</th>
+
+            <th className="p-3 text-left">Cheque Due</th>
+
+            <th className="p-3 text-left">Credit Due</th>
 
             <th className="p-3 text-left">Remark</th>
 
@@ -73,18 +79,27 @@ export default function PaymentTable({ payments, onEdit }) {
               <td className="p-3">{p.payment_method || "-"}</td>
 
               <td className="p-3">
-                {p.payment_method === "CHEQUE" ? (
-                  <div>
-                    <p>{p.cheque_no || "-"}</p>
-
-                    <p className="text-xs text-gray-500">
-                      {formatDate(p.cheque_date)}
-                    </p>
-                  </div>
-                ) : (
-                  "-"
-                )}
+                {p.payment_method === "CHEQUE" ? p.cheque_no || "-" : "-"}
               </td>
+
+              <td className="p-3">
+                {p.payment_method === "CHEQUE"
+                  ? formatDate(p.cheque_date)
+                  : "-"}
+              </td>
+
+              <td className="p-3">
+                {p.payment_method === "CHEQUE"
+                  ? formatDate(p.cheque_due_date)
+                  : "-"}
+              </td>
+
+              <td className="p-3">
+                {p.payment_method === "CREDIT"
+                  ? formatDate(p.credit_due_date)
+                  : "-"}
+              </td>
+
               <td className="p-3">{p.remarks || "-"}</td>
 
               <td className="p-3">

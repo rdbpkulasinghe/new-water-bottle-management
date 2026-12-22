@@ -93,6 +93,7 @@ export default function DistributionForm({
         customer_id: editing.customer_id,
         distribution_date: editing.distribution_date?.split("T")[0] || "",
         book_invoice_no: editing.book_invoice_no || "",
+        payment_method: editing.payment_method || "Cash",
         remarks: editing.remarks || "",
       });
 
@@ -1346,6 +1347,7 @@ export default function DistributionForm({
               <option value="Cash">Cash</option>
               <option value="Cheque">Cheque</option>
               <option value="Bank">Bank</option>
+              <option value="Credit">Credit</option>
             </select>
           </div>
 

@@ -1,4 +1,4 @@
-import { data } from "react-router-dom";
+//import { data } from "react-router-dom";
 import api from "./axios";
 
 // GET ALL PRODUCTS

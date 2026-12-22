@@ -9,7 +9,11 @@ export default function AddPayment({ setIsOpen, refresh, payment }) {
 
     cheque_no: payment.cheque_no || "",
 
-    cheque_date: payment.cheque_date || "",
+    cheque_date: payment.cheque_date?.split("T")[0] || "",
+
+    cheque_due_date: payment.cheque_due_date?.split("T")[0] || "",
+
+    credit_due_date: payment.credit_due_date?.split("T")[0] || "",
 
     remarks: payment.remarks || "",
   });
@@ -34,10 +38,16 @@ export default function AddPayment({ setIsOpen, refresh, payment }) {
 
       if (
         form.payment_method === "CHEQUE" &&
-        (!form.cheque_no || !form.cheque_date)
+        (!form.cheque_no || !form.cheque_date || !form.cheque_due_date)
       ) {
-        setError("Cheque number and date required");
+        setError("Cheque number, received date and due date required");
+        setLoading(false);
+        return;
+      }
 
+      if (form.payment_method === "CREDIT" && !form.credit_due_date) {
+        setError("Credit due date required");
+        setLoading(false);
         return;
       }
 
@@ -93,6 +103,8 @@ export default function AddPayment({ setIsOpen, refresh, payment }) {
           <option value="BANK">Bank</option>
 
           <option value="CHEQUE">Cheque</option>
+
+          <option value="CREDIT">Credit</option>
         </select>
 
         {form.payment_method === "CHEQUE" && (
@@ -105,10 +117,33 @@ export default function AddPayment({ setIsOpen, refresh, payment }) {
               className="w-full border p-2 rounded"
             />
 
+            <label>Cheque Received Date</label>
             <input
               type="date"
               name="cheque_date"
               value={form.cheque_date}
+              onChange={change}
+              className="w-full border p-2 rounded"
+            />
+
+            <label>Cheque Due Date</label>
+            <input
+              type="date"
+              name="cheque_due_date"
+              value={form.cheque_due_date}
+              onChange={change}
+              className="w-full border p-2 rounded"
+            />
+          </div>
+        )}
+
+        {form.payment_method === "CREDIT" && (
+          <div className="space-y-3">
+            <label>Credit Due Date</label>
+            <input
+              type="date"
+              name="credit_due_date"
+              value={form.credit_due_date}
               onChange={change}
               className="w-full border p-2 rounded"
             />
