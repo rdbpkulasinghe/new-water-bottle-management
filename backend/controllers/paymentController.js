@@ -19,6 +19,8 @@ const getPayments = async (req, res) => {
 
     p.cheque_no,
     p.cheque_date,
+    p.cheque_due_date,
+    p.credit_due_date,
     p.paid_date,
 
     p.remarks,
@@ -100,6 +102,10 @@ const createPayment = async (req, res) => {
 
       cheque_date,
 
+      cheque_due_date,
+
+      credit_due_date,
+
       remarks,
     } = req.body;
 
@@ -134,33 +140,37 @@ AND is_active=1
     await db.query(
       `
 
-INSERT INTO payments
+      INSERT INTO payments
 
 
-(
+      (
 
-distribution_id,
+      distribution_id,
 
-payment_status,
+      payment_status,
 
-payment_method,
+      payment_method,
 
-cheque_no,
+      cheque_no,
 
-cheque_date,
+      cheque_date,
 
-remarks,
+      cheque_due_date,
 
-is_active
+      credit_due_date,
 
+      remarks,
 
-)
-
-
-VALUES(?,?,?,?,?,?,1)
+      is_active
 
 
-`,
+      )
+
+
+      VALUES(?,?,?,?,?,?,?,?,1)
+
+
+      `,
 
       [
         distribution_id,
@@ -172,6 +182,10 @@ VALUES(?,?,?,?,?,?,1)
         cheque_no || null,
 
         cheque_date || null,
+
+        cheque_due_date || null,
+
+        credit_due_date || null,
 
         remarks || null,
       ],
@@ -208,6 +222,10 @@ const updatePayment = async (req, res) => {
 
       cheque_date,
 
+      cheque_due_date,
+
+      credit_due_date,
+
       remarks,
     } = req.body;
 
@@ -227,6 +245,10 @@ payment_method=?,
 cheque_no=?,
 
 cheque_date=?,
+
+cheque_due_date=?,
+
+credit_due_date=?,
 
 
 remarks=?,
@@ -262,6 +284,10 @@ AND is_active=1
         cheque_no || null,
 
         cheque_date || null,
+
+        cheque_due_date || null,
+
+        credit_due_date || null,
 
         remarks || null,
 
@@ -354,6 +380,8 @@ const exportMonthlyPayments = async (req, res) => {
 
         p.cheque_no,
         p.cheque_date,
+        p.cheque_due_date,
+        p.credit_due_date,
         p.paid_date,
 
         p.remarks
@@ -463,6 +491,17 @@ const exportMonthlyPayments = async (req, res) => {
       },
 
       {
+        header: "Cheque Due Date",
+        key: "cheque_due_date",
+        width: 18,
+      },
+      {
+        header: "Credit Due Date",
+        key: "credit_due_date",
+        width: 18,
+      },
+
+      {
         header: "Paid Date",
         key: "paid_date",
         width: 15,
@@ -508,6 +547,18 @@ const exportMonthlyPayments = async (req, res) => {
 
       if (chequeDate.value) {
         chequeDate.numFmt = "yyyy-mm-dd";
+      }
+
+      const chequeDueDate = row.getCell("cheque_due_date");
+
+      if (chequeDueDate.value) {
+        chequeDueDate.numFmt = "yyyy-mm-dd";
+      }
+
+      const creditDueDate = row.getCell("credit_due_date");
+
+      if (creditDueDate.value) {
+        creditDueDate.numFmt = "yyyy-mm-dd";
       }
 
       const paidDate = row.getCell("paid_date");

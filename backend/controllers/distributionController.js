@@ -133,7 +133,15 @@ const createDistribution = async (req, res) => {
   try {
     await connection.beginTransaction();
 
-    const { customer_id, book_invoice_no, remarks, items } = req.body;
+    const {
+      customer_id,
+      book_invoice_no,
+      remarks,
+      payment_method = "CASH",
+      items,
+    } = req.body;
+
+     console.log("BACKEND PAYMENT METHOD:", payment_method);
 
     // =================================================
     // VALIDATE ITEMS
@@ -150,16 +158,17 @@ const createDistribution = async (req, res) => {
     const [result] = await connection.query(
       `
       INSERT INTO distribution
-(
-  customer_id,
-  distribution_date,
-  book_invoice_no,
-  remarks,
-  is_active
-)
-VALUES (?, CURDATE(), ?, ?, 1)
+      (
+        customer_id,
+        distribution_date,
+        book_invoice_no,
+        remarks,
+        payment_method,
+        is_active
+      )
+      VALUES (?, CURDATE(), ?, ?, ?, 1)
       `,
-      [customer_id, book_invoice_no, remarks],
+      [customer_id, book_invoice_no, remarks , payment_method,],
     );
 
     const distribution_id = result.insertId;
@@ -483,7 +492,7 @@ VALUES (?, CURDATE(), ?, ?, 1)
       )
       VALUES (?, ?, ?, 1)
       `,
-      [distribution_id, "PENDING", "CASH"],
+      [distribution_id, "PENDING", payment_method.toUpperCase()],
     );
 
     // =================================================
@@ -940,7 +949,7 @@ const updateDistribution = async (req, res) => {
 
     const { id } = req.params;
 
-    const { customer_id, book_invoice_no, remarks, items } = req.body;
+    const { customer_id, book_invoice_no, remarks, payment_method,items } = req.body;
 
     // =================================================
     // VALIDATE ITEMS
@@ -1033,10 +1042,11 @@ const updateDistribution = async (req, res) => {
        
         book_invoice_no = ?,
         remarks = ?
+        payment_method = ?
 
       WHERE distribution_id = ?
       `,
-      [customer_id, book_invoice_no, remarks, id],
+      [customer_id, book_invoice_no, remarks, payment_method, id],
     );
 
     // =================================================
