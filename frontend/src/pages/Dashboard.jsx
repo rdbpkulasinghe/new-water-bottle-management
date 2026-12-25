@@ -5,6 +5,8 @@ import {
   getTodayProduction,
   getTodayProductionOut,
   getTodayDistribution,
+  getFinancialSummary,
+  getSalesBySource,
 } from "../api/dashboardApi";
 
 import TodayProduction from "../components/dashboard/TodayProduction";
@@ -12,6 +14,10 @@ import TodayProductionOut from "../components/dashboard/TodayProductionOut";
 import TodayDistribution from "../components/dashboard/TodayDistribution";
 import ProductionOverview from "../components/dashboard/ProductionOverview";
 import RecentDistributionsTable from "../components/dashboard/RecentDistributionsTable";
+import FinancialSummary from "../components/dashboard/FinancialSummary.jsx";
+import SalesBySource from "../components/dashboard/SalesBySource";
+import CollectionReminders from "../components/dashboard/CollectionReminders";
+import InventoryAlerts from "../components/dashboard/InventoryAlerts";
 
 export default function Dashboard() {
   const [productions, setProductions] = useState([]);
@@ -21,19 +27,36 @@ export default function Dashboard() {
     total_orders: 0,
     total_quantity: 0,
   });
+  const [summary, setSummary] = useState({
+    today_sales: 0,
+    monthly_sales: 0,
+    total_sales: 0,
+    pending_amount: 0,
+    today_collections: 0,
+  });
+
+  const [sales, setSales] = useState([]);
 
   useEffect(() => {
+    console.log("DASHBOARD LOADED");
     loadDashboard();
   }, []);
 
   const loadDashboard = async () => {
     try {
-      const [productionRes, productionOutRes, distributionRes] =
-        await Promise.all([
-          getTodayProduction(),
-          getTodayProductionOut(),
-          getTodayDistribution(),
-        ]);
+      const [
+        productionRes,
+        productionOutRes,
+        distributionRes,
+        financialRes,
+        salesRes,
+      ] = await Promise.all([
+        getTodayProduction(),
+        getTodayProductionOut(),
+        getTodayDistribution(),
+        getFinancialSummary(),
+        getSalesBySource(),
+      ]);
 
       setProductions(productionRes.data || []);
       setProductionOuts(productionOutRes.data || []);
@@ -44,6 +67,11 @@ export default function Dashboard() {
           total_quantity: 0,
         },
       );
+
+      setSummary(financialRes.data?.data || {});
+      setSales(salesRes.data?.data || []);
+      console.log("FINANCIAL DATA:", financialRes.data);
+      console.log("SALES DATA:", salesRes.data);
     } catch (err) {
       console.error("Dashboard Error:", err);
     }
@@ -61,10 +89,24 @@ export default function Dashboard() {
             <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-gray-800">
               Dashboard
             </h1>
-
             <p className="text-xs sm:text-sm text-gray-500 mt-1">
               Overview of today's production and distribution
             </p>
+            <section className="w-full min-w-0">
+              <FinancialSummary summary={summary} />
+            </section>
+
+            <section className="w-full">
+              <CollectionReminders />
+            </section>
+
+            <section className="w-full min-w-0">
+              <SalesBySource sales={sales} />
+            </section>
+
+            <section className="w-full">
+              <InventoryAlerts />
+            </section>
           </div>
 
           {/* ================================

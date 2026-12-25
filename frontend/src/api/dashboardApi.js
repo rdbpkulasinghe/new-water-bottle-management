@@ -33,3 +33,36 @@ export const getProductionOverview = () => {
 export const getRecentDistributions = () => {
   return api.get("/dashboard/recent-distributions");
 };
+
+// FINANCIAL SUMMARY
+export const getFinancialSummary = () => {
+  return api.get("/dashboard/financial-summary");
+};
+
+// FACTORY & LORRY SALES
+export const getSalesBySource = () => {
+  return api.get("/dashboard/sales-by-source");
+};
+
+// COLLECTION REMINDERS
+export const getCollectionReminders = () => {
+  return api.get("/dashboard/collection-reminders");
+};
+
+// LOW STOCK ALERTS
+export const getLowStockAlerts = () => {
+  return api.get("/dashboard/low-stock-alerts");
+};
+
+// CREDIT TO COLLECT
+export const getCreditToCollect = () => {
+  return api.get("/dashboard/credit-to-collect");
+};
+
+export const getOverduePayments = () => {
+  return api.get("/dashboard/overdue-payments");
+};
+
+export const getChequesToCollect = () => {
+  return api.get("/dashboard/cheques-to-collect");
+};
