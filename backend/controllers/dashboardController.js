@@ -430,6 +430,352 @@ const recentDistributions = async (req, res) => {
   }
 };
 
+
+// =====================================================
+// CREDIT TO COLLECT - TODAY
+// =====================================================
+
+const creditToCollect = async (req, res) => {
+  try {
+    const [rows] = await db.query(`
+      SELECT
+        p.payment_id,
+        p.distribution_id,
+        p.payment_status,
+        p.payment_method,
+        p.credit_due_date,
+        p.remarks,
+
+        i.invoice_number,
+        i.grand_total,
+
+        c.customer_name,
+
+        d.distribution_date
+
+      FROM payments p
+
+      INNER JOIN distribution d
+        ON p.distribution_id = d.distribution_id
+
+      LEFT JOIN invoice i
+        ON d.distribution_id = i.distribution_id
+        AND i.is_active = 1
+
+      LEFT JOIN customer c
+        ON d.customer_id = c.customer_id
+
+      WHERE p.is_active = 1
+        AND d.is_active = 1
+        AND p.payment_status = 'PENDING'
+        AND p.payment_method = 'CREDIT'
+        AND p.credit_due_date = CURDATE()
+
+      ORDER BY p.credit_due_date ASC
+    `);
+
+    res.status(200).json({
+      success: true,
+      data: rows,
+    });
+
+  } catch (error) {
+    console.error("creditToCollect ERROR:", error);
+
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+
+// =====================================================
+// FINANCIAL SUMMARY
+// =====================================================
+
+const financialSummary = async (req, res) => {
+  try {
+    const [rows] = await db.query(`
+      SELECT
+        (
+          SELECT COALESCE(SUM(di.quantity * di.unit_price), 0)
+          FROM distribution_items di
+          INNER JOIN distribution d
+            ON di.distribution_id = d.distribution_id
+          WHERE di.is_active = 1
+            AND d.is_active = 1
+            AND DATE(d.distribution_date) = CURDATE()
+        ) AS today_sales,
+
+        (
+          SELECT COALESCE(SUM(di.quantity * di.unit_price), 0)
+          FROM distribution_items di
+          INNER JOIN distribution d
+            ON di.distribution_id = d.distribution_id
+          WHERE di.is_active = 1
+            AND d.is_active = 1
+            AND YEAR(d.distribution_date) = YEAR(CURDATE())
+            AND MONTH(d.distribution_date) = MONTH(CURDATE())
+        ) AS monthly_sales,
+
+        (
+          SELECT COALESCE(SUM(di.quantity * di.unit_price), 0)
+          FROM distribution_items di
+          INNER JOIN distribution d
+            ON di.distribution_id = d.distribution_id
+          WHERE di.is_active = 1
+            AND d.is_active = 1
+        ) AS total_sales,
+
+        (
+          SELECT COALESCE(SUM(i.grand_total), 0)
+          FROM payments p
+          INNER JOIN distribution d
+            ON p.distribution_id = d.distribution_id
+          INNER JOIN invoice i
+            ON d.distribution_id = i.distribution_id
+            AND i.is_active = 1
+          WHERE p.is_active = 1
+            AND d.is_active = 1
+            AND p.payment_status = 'PENDING'
+        ) AS pending_amount,
+
+        (
+          SELECT COALESCE(SUM(i.grand_total), 0)
+          FROM payments p
+          INNER JOIN distribution d
+            ON p.distribution_id = d.distribution_id
+          INNER JOIN invoice i
+            ON d.distribution_id = i.distribution_id
+            AND i.is_active = 1
+          WHERE p.is_active = 1
+            AND d.is_active = 1
+            AND p.payment_status = 'PAID'
+            AND DATE(p.paid_date) = CURDATE()
+        ) AS today_collections
+    `);
+
+    res.json({
+      success: true,
+      data: rows[0],
+    });
+  } catch (error) {
+    console.error("financialSummary ERROR:", error);
+
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+// =====================================================
+// SALES BY SOURCE - FACTORY & LORRIES
+// =====================================================
+
+const salesBySource = async (req, res) => {
+  try {
+    const [rows] = await db.query(`
+      SELECT
+        x.lorry_id,
+
+        CASE
+          WHEN x.lorry_id IS NULL THEN 'Factory'
+          ELSE COALESCE(
+            l.lorry_name,
+            l.lorry_number,
+            CONCAT('Lorry ', x.lorry_id)
+          )
+        END AS source_name,
+
+        COALESCE(l.lorry_number, 'Factory') AS lorry_number,
+
+        COALESCE(SUM(x.sales_amount), 0) AS total_sales,
+
+        COALESCE(
+          SUM(
+            CASE
+              WHEN pay.payment_status = 'PENDING'
+              THEN x.sales_amount
+              ELSE 0
+            END
+          ), 0
+        ) AS pending_amount,
+
+        COALESCE(
+          SUM(
+            CASE
+              WHEN pay.payment_status = 'PAID'
+              THEN x.sales_amount
+              ELSE 0
+            END
+          ), 0
+        ) AS paid_amount
+
+      FROM (
+        SELECT
+          di.distribution_id,
+          di.lorry_id,
+          SUM(di.quantity * di.unit_price) AS sales_amount
+
+        FROM distribution_items di
+
+        WHERE di.is_active = 1
+
+        GROUP BY
+          di.distribution_id,
+          di.lorry_id
+      ) x
+
+      INNER JOIN distribution d
+        ON x.distribution_id = d.distribution_id
+        AND d.is_active = 1
+
+      LEFT JOIN lorry l
+        ON x.lorry_id = l.lorry_id
+        AND l.is_active = 1
+
+      LEFT JOIN (
+        SELECT
+          distribution_id,
+          MAX(payment_status) AS payment_status
+
+        FROM payments
+
+        WHERE is_active = 1
+
+        GROUP BY distribution_id
+      ) pay
+        ON d.distribution_id = pay.distribution_id
+
+      GROUP BY
+        x.lorry_id,
+        l.lorry_name,
+        l.lorry_number
+
+      ORDER BY total_sales DESC
+    `);
+
+    res.json({
+      success: true,
+      data: rows,
+    });
+  } catch (error) {
+    console.error("salesBySource ERROR:", error);
+
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+const chequesToCollect = async (req, res) => {
+  try {
+    const [rows] = await db.query(`
+      SELECT
+        p.payment_id,
+        p.distribution_id,
+        p.payment_status,
+        p.payment_method,
+        p.cheque_no,
+        p.cheque_date,
+        p.cheque_due_date,
+        p.remarks,
+        i.invoice_number,
+        i.grand_total,
+        c.customer_name,
+        d.distribution_date
+      FROM payments p
+      INNER JOIN distribution d
+        ON p.distribution_id = d.distribution_id
+      LEFT JOIN invoice i
+        ON d.distribution_id = i.distribution_id
+        AND i.is_active = 1
+      LEFT JOIN customer c
+        ON d.customer_id = c.customer_id
+      WHERE p.is_active = 1
+        AND d.is_active = 1
+        AND p.payment_status = 'PENDING'
+        AND p.payment_method = 'CHEQUE'
+        AND p.cheque_due_date = CURDATE()
+      ORDER BY p.cheque_due_date ASC
+    `);
+
+    res.status(200).json({
+      success: true,
+      data: rows,
+    });
+  } catch (error) {
+    console.error("chequesToCollect ERROR:", error);
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+const overduePayments = async (req, res) => {
+  try {
+    const [rows] = await db.query(`
+      SELECT
+        p.payment_id,
+        p.distribution_id,
+        p.payment_status,
+        p.payment_method,
+        p.cheque_no,
+        p.cheque_due_date,
+        p.credit_due_date,
+        p.remarks,
+        i.invoice_number,
+        i.grand_total,
+        c.customer_name,
+        d.distribution_date,
+
+        CASE
+          WHEN p.payment_method = 'CREDIT'
+            THEN p.credit_due_date
+          WHEN p.payment_method = 'CHEQUE'
+            THEN p.cheque_due_date
+        END AS due_date
+
+      FROM payments p
+      INNER JOIN distribution d
+        ON p.distribution_id = d.distribution_id
+      LEFT JOIN invoice i
+        ON d.distribution_id = i.distribution_id
+        AND i.is_active = 1
+      LEFT JOIN customer c
+        ON d.customer_id = c.customer_id
+
+      WHERE p.is_active = 1
+        AND d.is_active = 1
+        AND p.payment_status = 'PENDING'
+        AND (
+          (p.payment_method = 'CREDIT'
+            AND p.credit_due_date < CURDATE())
+          OR
+          (p.payment_method = 'CHEQUE'
+            AND p.cheque_due_date < CURDATE())
+        )
+
+      ORDER BY due_date ASC
+    `);
+
+    res.status(200).json({
+      success: true,
+      data: rows,
+    });
+  } catch (error) {
+    console.error("overduePayments ERROR:", error);
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
 // =====================================================
 // EXPORTS
 // =====================================================
@@ -442,4 +788,9 @@ module.exports = {
   todayDistribution,
   productionOverview,
   recentDistributions,
+  financialSummary,
+  salesBySource,
+  creditToCollect,
+  chequesToCollect,
+  overduePayments,
 };
