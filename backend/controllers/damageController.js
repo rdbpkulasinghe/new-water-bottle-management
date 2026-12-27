@@ -625,9 +625,43 @@ const createDistributionDamage = async (req, res) => {
   }
 };
 
+// GET ALL DAMAGE RECORDS
+const getAllDamage = async (req, res) => {
+  try {
+    const [rows] = await db.query(`
+      SELECT
+        damage_id,
+        prod_in_id,
+        damage_stage,
+        damage_reason,
+        quantity,
+        damage_action,
+        remarks,
+        prod_out_id,
+        distribution_id,
+        product_id,
+        stock_id,
+        created_at,
+        material_id,
+        customer_id,
+        replacement_status
+      FROM bottle_damage
+      ORDER BY damage_id DESC
+    `);
 
+    res.json({
+      success: true,
+      data: rows,
+    });
+  } catch (error) {
+    console.error("getAllDamage ERROR:", error);
 
-
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
 
 
 module.exports = {
@@ -635,4 +669,5 @@ module.exports = {
   createDistributionDamage,
   getDamageByProductionIn,
   updateDamageReplacementStatus,
+  getAllDamage,
 };
