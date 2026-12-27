@@ -22,7 +22,8 @@ const getFillings = async (req, res) => {
       LEFT JOIN products p
         ON f.product_id = p.product_id
       
-      ORDER BY f.filling_id DESC
+      WHERE f.is_active = 1
+ORDER BY f.filling_id DESC
     `);
 
     res.status(200).json(rows);
@@ -60,7 +61,8 @@ const getFillingById = async (req, res) => {
       LEFT JOIN products p
         ON f.product_id = p.product_id
       WHERE f.filling_id = ?
-      LIMIT 1
+AND f.is_active = 1
+LIMIT 1
     `,
       [id],
     );
@@ -171,7 +173,8 @@ const updateFilling = async (req, res) => {
       req.body;
 
     const [existing] = await db.query(
-      `SELECT * FROM filling WHERE filling_id = ?`,
+      `SELECT * FROM filling 
+   WHERE filling_id = ? AND is_active = 1`,
       [id],
     );
 
@@ -189,15 +192,15 @@ const updateFilling = async (req, res) => {
 
     await db.query(
       `
-      UPDATE filling
-      SET
-        customer_id = ?,
-        product_id = ?,
-        quantity = ?,
-        filling_date = ?,
-        remarks = ?
-      WHERE filling_id = ?
-      `,
+  UPDATE filling
+  SET
+    customer_id = ?,
+    product_id = ?,
+    quantity = ?,
+    filling_date = ?,
+    remarks = ?
+  WHERE filling_id = ? AND is_active = 1
+  `,
       [customer_id, product_id, quantity, filling_date, remarks || null, id],
     );
 
@@ -229,10 +232,10 @@ const updateFillingStatus = async (req, res) => {
 
     const [result] = await db.query(
       `
-      UPDATE filling
-      SET status = ?
-      WHERE filling_id = ?
-      `,
+  UPDATE filling
+  SET status = ?
+  WHERE filling_id = ? AND is_active = 1
+  `,
       [status, id],
     );
 
@@ -255,16 +258,17 @@ const updateFillingStatus = async (req, res) => {
 };
 
 // DELETE filling
+// DELETE filling (Soft Delete)
 const deleteFilling = async (req, res) => {
   try {
     const { id } = req.params;
 
     const [existing] = await db.query(
-      `SELECT status FROM filling WHERE filling_id = ?`,
+      `SELECT status, is_active FROM filling WHERE filling_id = ?`,
       [id],
     );
 
-    if (existing.length === 0) {
+    if (existing.length === 0 || existing[0].is_active === 0) {
       return res.status(404).json({
         message: "Filling record not found",
       });
@@ -276,7 +280,9 @@ const deleteFilling = async (req, res) => {
       });
     }
 
-    await db.query(`DELETE FROM filling WHERE filling_id = ?`, [id]);
+    await db.query(`UPDATE filling SET is_active = 0 WHERE filling_id = ?`, [
+      id,
+    ]);
 
     res.status(200).json({
       message: "Filling record deleted successfully",
