@@ -805,7 +805,6 @@ const createLorryDistribution = async (req, res) => {
     if (
       !user_id ||
       !customer_id ||
-      !distribution_date ||
       !Array.isArray(items) ||
       items.length === 0
     ) {
@@ -887,8 +886,8 @@ const createLorryDistribution = async (req, res) => {
     // Create distribution header
     const [distributionResult] = await connection.query(
       `INSERT INTO distribution
-       (customer_id, distribution_date, book_invoice_no, remarks, is_active)
-       VALUES (?, ?, ?, ?, 1)`,
+      (customer_id, distribution_date, book_invoice_no, remarks, is_active)
+      VALUES (?, COALESCE(?, CURDATE()), ?, ?, 1)`,
       [
         customer_id,
         distribution_date,
@@ -1738,8 +1737,10 @@ const getMyLorryPayments = async (req, res) => {
      pay.payment_status,
      pay.payment_method,
      pay.cheque_no,
-     pay.cheque_date,
-     pay.remarks,
+    pay.cheque_date,
+    pay.cheque_due_date,
+    pay.credit_due_date,
+    pay.remarks,
      i.invoice_number,
      i.book_invoice_no,
      c.customer_name
@@ -1787,20 +1788,49 @@ const getMyLorryPayments = async (req, res) => {
   }
 };
 
+
 const updateMyLorryPayment = async (req, res) => {
   try {
     const { id } = req.params;
+
     const {
       user_id,
       payment_status,
       payment_method,
       cheque_no,
       cheque_date,
+      cheque_due_date,
+      credit_due_date,
       remarks,
     } = req.body;
 
     if (!user_id) {
-      return res.status(400).json({ message: "User ID is required" });
+      return res.status(400).json({
+        message: "User ID is required",
+      });
+    }
+
+    const method = String(payment_method || "").toUpperCase();
+
+    if (!["CASH", "BANK", "CHEQUE", "CREDIT"].includes(method)) {
+      return res.status(400).json({
+        message: "Invalid payment method",
+      });
+    }
+
+    if (
+      method === "CHEQUE" &&
+      (!cheque_no || !cheque_date || !cheque_due_date)
+    ) {
+      return res.status(400).json({
+        message: "Cheque number, received date and due date required",
+      });
+    }
+
+    if (method === "CREDIT" && !credit_due_date) {
+      return res.status(400).json({
+        message: "Credit due date required",
+      });
     }
 
     const [result] = await db.query(
@@ -1809,7 +1839,13 @@ const updateMyLorryPayment = async (req, res) => {
            payment_method = ?,
            cheque_no = ?,
            cheque_date = ?,
-           remarks = ?
+           cheque_due_date = ?,
+           credit_due_date = ?,
+           remarks = ?,
+           paid_date = CASE
+             WHEN ? = 'PAID' THEN COALESCE(paid_date, CURDATE())
+             ELSE NULL
+           END
        WHERE pay.payment_id = ?
          AND pay.is_active = 1
          AND EXISTS (
@@ -1817,7 +1853,8 @@ const updateMyLorryPayment = async (req, res) => {
            FROM distribution_items di
            JOIN lorry_operator_assignment a
              ON a.lorry_id = di.lorry_id
-           JOIN lorry l ON l.lorry_id = a.lorry_id
+           JOIN lorry l
+             ON l.lorry_id = a.lorry_id
            WHERE di.distribution_id = pay.distribution_id
              AND di.is_active = 1
              AND a.user_id = ?
@@ -1825,10 +1862,13 @@ const updateMyLorryPayment = async (req, res) => {
          )`,
       [
         payment_status,
-        payment_method,
-        payment_method === "Cheque" ? cheque_no || null : null,
-        payment_method === "Cheque" ? cheque_date || null : null,
+        method,
+        method === "CHEQUE" ? cheque_no : null,
+        method === "CHEQUE" ? cheque_date : null,
+        method === "CHEQUE" ? cheque_due_date : null,
+        method === "CREDIT" ? credit_due_date : null,
         remarks || null,
+        payment_status,
         id,
         user_id,
       ],
@@ -1845,11 +1885,14 @@ const updateMyLorryPayment = async (req, res) => {
     });
   } catch (error) {
     console.error("Update My Lorry Payment Error:", error);
+
     return res.status(500).json({
       message: "Failed to update payment",
+      error: error.message,
     });
   }
 };
+
 
 // Create Shop Return
 const createLorryShopReturn = async (req, res) => {

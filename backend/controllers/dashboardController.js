@@ -591,8 +591,10 @@ const salesBySource = async (req, res) => {
 
         COALESCE(l.lorry_number, 'Factory') AS lorry_number,
 
+        -- All-time sales
         COALESCE(SUM(x.sales_amount), 0) AS total_sales,
 
+        -- All-time pending
         COALESCE(
           SUM(
             CASE
@@ -603,6 +605,7 @@ const salesBySource = async (req, res) => {
           ), 0
         ) AS pending_amount,
 
+        -- All-time paid
         COALESCE(
           SUM(
             CASE
@@ -611,18 +614,49 @@ const salesBySource = async (req, res) => {
               ELSE 0
             END
           ), 0
-        ) AS paid_amount
+        ) AS paid_amount,
+
+        -- Today's invoices created today
+        COALESCE(
+          SUM(
+            CASE
+              WHEN DATE(d.created_at) = CURDATE()
+              THEN x.sales_amount
+              ELSE 0
+            END
+          ), 0
+        ) AS today_sales,
+
+        -- Invoices paid today (including previous invoices)
+        COALESCE(
+          SUM(
+            CASE
+              WHEN today_pay.paid_today = 1
+              THEN x.sales_amount
+              ELSE 0
+            END
+          ), 0
+        ) AS today_paid,
+
+        -- Today's invoices which are still pending
+        COALESCE(
+          SUM(
+            CASE
+              WHEN DATE(d.created_at) = CURDATE()
+                AND pay.payment_status = 'PENDING'
+              THEN x.sales_amount
+              ELSE 0
+            END
+          ), 0
+        ) AS today_pending
 
       FROM (
         SELECT
           di.distribution_id,
           di.lorry_id,
           SUM(di.quantity * di.unit_price) AS sales_amount
-
         FROM distribution_items di
-
         WHERE di.is_active = 1
-
         GROUP BY
           di.distribution_id,
           di.lorry_id
@@ -636,18 +670,34 @@ const salesBySource = async (req, res) => {
         ON x.lorry_id = l.lorry_id
         AND l.is_active = 1
 
+      -- Existing all-time payment status
       LEFT JOIN (
         SELECT
           distribution_id,
           MAX(payment_status) AS payment_status
-
         FROM payments
-
         WHERE is_active = 1
-
         GROUP BY distribution_id
       ) pay
         ON d.distribution_id = pay.distribution_id
+
+      -- Check whether an invoice has a PAID payment today
+      LEFT JOIN (
+        SELECT
+          distribution_id,
+          MAX(
+            CASE
+              WHEN payment_status = 'PAID'
+                AND paid_date = CURDATE()
+              THEN 1
+              ELSE 0
+            END
+          ) AS paid_today
+        FROM payments
+        WHERE is_active = 1
+        GROUP BY distribution_id
+      ) today_pay
+        ON d.distribution_id = today_pay.distribution_id
 
       GROUP BY
         x.lorry_id,
@@ -661,6 +711,7 @@ const salesBySource = async (req, res) => {
       success: true,
       data: rows,
     });
+
   } catch (error) {
     console.error("salesBySource ERROR:", error);
 
@@ -777,6 +828,244 @@ const overduePayments = async (req, res) => {
 };
 
 // =====================================================
+// LORRY OPERATOR - CREDIT TO COLLECT
+// =====================================================
+
+const lorryCreditToCollect = async (req, res) => {
+  try {
+    const { lorry_id } = req.query;
+
+    if (!lorry_id || !Number.isInteger(Number(lorry_id))) {
+      return res.status(400).json({
+        success: false,
+        message: "Valid lorry_id is required",
+      });
+    }
+
+    const [rows] = await db.query(
+      `
+      SELECT
+        p.payment_id,
+        p.distribution_id,
+        p.payment_status,
+        p.payment_method,
+        p.credit_due_date,
+        p.remarks,
+        i.invoice_number,
+        i.grand_total,
+        c.customer_name,
+        d.distribution_date
+
+      FROM payments p
+
+      INNER JOIN distribution d
+        ON p.distribution_id = d.distribution_id
+
+      LEFT JOIN invoice i
+        ON d.distribution_id = i.distribution_id
+        AND i.is_active = 1
+
+      LEFT JOIN customer c
+        ON d.customer_id = c.customer_id
+
+      WHERE p.is_active = 1
+        AND d.is_active = 1
+        AND p.payment_status = 'PENDING'
+        AND p.payment_method = 'CREDIT'
+        AND p.credit_due_date = CURDATE()
+
+        AND EXISTS (
+          SELECT 1
+          FROM distribution_items di
+          WHERE di.distribution_id = d.distribution_id
+            AND di.lorry_id = ?
+            AND di.is_active = 1
+        )
+
+      ORDER BY p.credit_due_date ASC
+      `,
+      [Number(lorry_id)]
+    );
+
+    res.json({
+      success: true,
+      data: rows,
+    });
+  } catch (error) {
+    console.error("lorryCreditToCollect ERROR:", error);
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+
+// =====================================================
+// LORRY OPERATOR - CHEQUES TO COLLECT
+// =====================================================
+
+const lorryChequesToCollect = async (req, res) => {
+  try {
+    const { lorry_id } = req.query;
+
+    if (!lorry_id || !Number.isInteger(Number(lorry_id))) {
+      return res.status(400).json({
+        success: false,
+        message: "Valid lorry_id is required",
+      });
+    }
+
+    const [rows] = await db.query(
+      `
+      SELECT
+        p.payment_id,
+        p.distribution_id,
+        p.payment_status,
+        p.payment_method,
+        p.cheque_no,
+        p.cheque_date,
+        p.cheque_due_date,
+        p.remarks,
+        i.invoice_number,
+        i.grand_total,
+        c.customer_name,
+        d.distribution_date
+
+      FROM payments p
+
+      INNER JOIN distribution d
+        ON p.distribution_id = d.distribution_id
+
+      LEFT JOIN invoice i
+        ON d.distribution_id = i.distribution_id
+        AND i.is_active = 1
+
+      LEFT JOIN customer c
+        ON d.customer_id = c.customer_id
+
+      WHERE p.is_active = 1
+        AND d.is_active = 1
+        AND p.payment_status = 'PENDING'
+        AND p.payment_method = 'CHEQUE'
+        AND p.cheque_due_date = CURDATE()
+
+        AND EXISTS (
+          SELECT 1
+          FROM distribution_items di
+          WHERE di.distribution_id = d.distribution_id
+            AND di.lorry_id = ?
+            AND di.is_active = 1
+        )
+
+      ORDER BY p.cheque_due_date ASC
+      `,
+      [Number(lorry_id)]
+    );
+
+    res.json({
+      success: true,
+      data: rows,
+    });
+  } catch (error) {
+    console.error("lorryChequesToCollect ERROR:", error);
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+
+// =====================================================
+// LORRY OPERATOR - OVERDUE PAYMENTS
+// =====================================================
+
+const lorryOverduePayments = async (req, res) => {
+  try {
+    const { lorry_id } = req.query;
+
+    if (!lorry_id || !Number.isInteger(Number(lorry_id))) {
+      return res.status(400).json({
+        success: false,
+        message: "Valid lorry_id is required",
+      });
+    }
+
+    const [rows] = await db.query(
+      `
+      SELECT
+        p.payment_id,
+        p.distribution_id,
+        p.payment_status,
+        p.payment_method,
+        p.cheque_no,
+        p.cheque_due_date,
+        p.credit_due_date,
+        p.remarks,
+        i.invoice_number,
+        i.grand_total,
+        c.customer_name,
+        d.distribution_date,
+
+        CASE
+          WHEN p.payment_method = 'CREDIT'
+            THEN p.credit_due_date
+          WHEN p.payment_method = 'CHEQUE'
+            THEN p.cheque_due_date
+        END AS due_date
+
+      FROM payments p
+
+      INNER JOIN distribution d
+        ON p.distribution_id = d.distribution_id
+
+      LEFT JOIN invoice i
+        ON d.distribution_id = i.distribution_id
+        AND i.is_active = 1
+
+      LEFT JOIN customer c
+        ON d.customer_id = c.customer_id
+
+      WHERE p.is_active = 1
+        AND d.is_active = 1
+        AND p.payment_status = 'PENDING'
+
+        AND (
+          (p.payment_method = 'CREDIT'
+            AND p.credit_due_date < CURDATE())
+          OR
+          (p.payment_method = 'CHEQUE'
+            AND p.cheque_due_date < CURDATE())
+        )
+
+        AND EXISTS (
+          SELECT 1
+          FROM distribution_items di
+          WHERE di.distribution_id = d.distribution_id
+            AND di.lorry_id = ?
+            AND di.is_active = 1
+        )
+
+      ORDER BY due_date ASC
+      `,
+      [Number(lorry_id)]
+    );
+
+    res.json({
+      success: true,
+      data: rows,
+    });
+  } catch (error) {
+    console.error("lorryOverduePayments ERROR:", error);
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+// =====================================================
 // EXPORTS
 // =====================================================
 
@@ -793,4 +1082,7 @@ module.exports = {
   creditToCollect,
   chequesToCollect,
   overduePayments,
+  lorryCreditToCollect,
+  lorryChequesToCollect,
+  lorryOverduePayments,
 };

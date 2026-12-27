@@ -255,16 +255,12 @@ remarks=?,
 
 
 
-paid_date =
-
-CASE
-
-WHEN ?='PAID'
-
-THEN CURDATE()
-
-ELSE NULL
-
+paid_date = CASE
+  WHEN ? = 'PAID' AND payment_status != 'PAID'
+    THEN CURDATE()
+  WHEN ? = 'PAID'
+    THEN COALESCE(paid_date, CURDATE())
+  ELSE NULL
 END
 
 
@@ -290,6 +286,8 @@ AND is_active=1
         credit_due_date || null,
 
         remarks || null,
+
+        payment_status,
 
         payment_status,
 

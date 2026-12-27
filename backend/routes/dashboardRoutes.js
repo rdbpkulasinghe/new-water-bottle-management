@@ -15,6 +15,9 @@ const {
   creditToCollect,
   chequesToCollect,
   overduePayments,
+  lorryCreditToCollect,
+  lorryChequesToCollect,
+  lorryOverduePayments,
 } = require("../controllers/dashboardController");
 
 router.get("/today-production", todayProduction);
@@ -40,5 +43,11 @@ router.get("/credit-to-collect", creditToCollect);
 router.get("/overdue-payments", overduePayments);
 
 router.get("/cheques-to-collect", chequesToCollect);
+
+router.get("/lorry/credit-to-collect", lorryCreditToCollect);
+
+router.get("/lorry/cheques-to-collect", lorryChequesToCollect);
+
+router.get("/lorry/overdue-payments", lorryOverduePayments);
 
 module.exports = router;
