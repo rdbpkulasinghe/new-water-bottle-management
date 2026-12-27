@@ -95,7 +95,7 @@ export default function FinishedGoodsStock() {
       {/* ============================== */}
       <div className="mb-6 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
         <div>
-          <h1 className="text-2xl font-bold">Finished Goods Stock</h1>
+          <h1 className="text-3xl font-bold">Finished Goods Stock</h1>
 
           <p className="text-gray-500 text-sm mt-1">
             Live stock tracking dashboard

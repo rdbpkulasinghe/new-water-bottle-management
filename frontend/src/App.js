@@ -13,6 +13,7 @@ import RawMaterialIn from "./pages/RawMaterialIn";
 import RawMaterialStock from "./pages/RawMaterialStock";
 import User from "./pages/User";
 import Customer from "./pages/Customer";
+import Damage from "./pages/Damage";
 
 import Login from "./pages/auth/Login";
 import ProtectedRoute from "./components/ProtectedRoute";
@@ -196,6 +197,16 @@ function App() {
             <AdminRoute>
               <AdminLayout>
                 <BatchNumberSettings />
+              </AdminLayout>
+            </AdminRoute>
+          }
+        />
+        <Route
+          path="/admin/damage"
+          element={
+            <AdminRoute>
+              <AdminLayout>
+                <Damage />
               </AdminLayout>
             </AdminRoute>
           }
@@ -439,6 +450,16 @@ function App() {
           element={
             <ProtectedRoute>
               <Products />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/damage"
+          element={
+            <ProtectedRoute>
+              <MainLayout>
+                <Damage />
+              </MainLayout>
             </ProtectedRoute>
           }
         />

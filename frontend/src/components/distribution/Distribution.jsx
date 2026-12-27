@@ -111,12 +111,12 @@ export default function Distribution() {
   };
 
   return (
-    <div>
+    <div className="pt-6">
       {/* HEADER */}
 
       <div className="flex flex-col lg:flex-row lg:justify-between lg:items-center gap-4 mb-5">
         {/* Title */}
-        <h1 className="text-xl font-bold">Distribution</h1>
+        <h1 className="text-3xl font-bold">Distribution</h1>
 
         {/* Actions */}
         <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 sm:gap-3">

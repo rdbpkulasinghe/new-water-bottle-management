@@ -152,7 +152,7 @@ export default function RawMaterial() {
     <div className="p-6">
       {/* Header */}
       <div className="flex justify-between mb-4">
-        <h2 className="text-2xl font-bold">Raw Materials</h2>
+        <h2 className="text-3xl font-bold">Raw Materials</h2>
 
         <button
           onClick={() => {

@@ -127,9 +127,9 @@ export default function ProductionOut() {
   );
 
   return (
-    <div>
+    <div className="pt-6">
       <div className="flex justify-between mb-5">
-        <h1 className="text-xl font-bold">Production Out</h1>
+        <h1 className="text-3xl font-bold">Production Out</h1>
 
         <div className="flex gap-3">
           <input

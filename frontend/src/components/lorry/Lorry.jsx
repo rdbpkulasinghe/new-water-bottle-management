@@ -11,7 +11,7 @@ export default function Lorry() {
   const [isOpen, setIsOpen] = useState(false);
   const [editingLorry, setEditingLorry] = useState(null);
   const [historyLorry, setHistoryLorry] = useState(null);
-  const [selectedLorry, setSelectedLorry] = useState(null);
+  //const [selectedLorry, setSelectedLorry] = useState(null);
 
   useEffect(() => {
     loadLorries();
@@ -44,9 +44,9 @@ export default function Lorry() {
   };
 
   return (
-    <div>
+    <div className="pt-6">
       <div className="flex justify-between items-center mb-5">
-        <h1 className="text-2xl font-bold">Lorries</h1>
+        <h1 className="text-3xl font-bold">Lorries</h1>
 
         <button
           onClick={() => {
@@ -65,7 +65,7 @@ export default function Lorry() {
         setEditingLorry={setEditingLorry}
         setIsOpen={setIsOpen}
         onViewHistory={setHistoryLorry}
-        onSelectLorry={setSelectedLorry}
+        //onSelectLorry={setSelectedLorry}
       />
 
       {isOpen && (

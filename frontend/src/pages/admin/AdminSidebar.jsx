@@ -9,6 +9,7 @@ import {
   X,
   FileText,
   Banknote,
+  AlertTriangle,
 } from "lucide-react";
 
 export default function AdminSidebar({ open, setOpen }) {
@@ -103,6 +104,11 @@ export default function AdminSidebar({ open, setOpen }) {
       name: "Lorry Stock Management",
       path: "/lorry-stock",
       icon: Warehouse,
+    },
+    {
+      name: "Damage",
+      path: "/admin/damage",
+      icon: AlertTriangle,
     },
   ];
 

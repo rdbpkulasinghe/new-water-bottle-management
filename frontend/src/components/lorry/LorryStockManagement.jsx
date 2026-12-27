@@ -111,7 +111,7 @@ const LorryStockManagement = () => {
       {/* HEADER */}
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-blue-900 md:text-3xl">
+          <h1 className="text-2xl font-bold text-black md:text-3xl">
             Lorry Stock Management
           </h1>
 
@@ -119,14 +119,6 @@ const LorryStockManagement = () => {
             Manage and monitor stock loaded into lorries
           </p>
         </div>
-
-        <button
-          onClick={loadStock}
-          disabled={loading}
-          className="rounded-lg bg-blue-900 px-5 py-2.5 font-semibold text-white shadow hover:bg-blue-800 disabled:opacity-50"
-        >
-          {loading ? "Loading..." : "↻ Refresh Stock"}
-        </button>
       </div>
 
       {/* SUMMARY CARDS */}

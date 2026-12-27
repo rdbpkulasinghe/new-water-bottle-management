@@ -51,7 +51,7 @@ export default function Suppliers() {
   return (
     <div className="p-6">
       <div className="flex justify-between mb-4">
-        <h2 className="text-2xl font-bold">Suppliers</h2>
+        <h2 className="text-3xl font-bold">Suppliers</h2>
 
         <button
           onClick={() => {

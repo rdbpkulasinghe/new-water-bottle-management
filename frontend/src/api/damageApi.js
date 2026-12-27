@@ -1,7 +1,7 @@
 import api from "./axios";
 
 // GET ALL DAMAGE
-export const getDamage = () => api.get("/damage");
+export const getDamage = () => api.get("/damage/all");
 
 // CREATE DAMAGE
 export const createDamage = (data) => api.post("/damage", data);
@@ -26,4 +26,3 @@ export const createDistributionDamage = (data) =>
   api.post("/damage/distribution", data);
 
 // LORRY OPERATOR COLLECTION REMINDERS
-

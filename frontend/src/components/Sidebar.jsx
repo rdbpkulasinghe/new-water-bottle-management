@@ -9,6 +9,7 @@ import {
   Warehouse,
   Users,
   Banknote,
+  AlertTriangle,
 } from "lucide-react";
 
 import { Link, useLocation } from "react-router-dom";
@@ -98,6 +99,11 @@ export default function Sidebar({ open, setOpen }) {
       name: "Lorry Stock Management",
       path: "/lorry-stock",
       icon: <Warehouse size={20} />,
+    },
+    {
+      name: "Damage",
+      path: "/damage",
+      icon: <AlertTriangle size={20} />,
     },
   ];
 

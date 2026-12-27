@@ -111,7 +111,7 @@ export default function ProductionIn() {
   );
 
   return (
-    <div>
+    <div className="pt-6">
       {/* HEADER */}
 
       <div className="flex justify-between mb-5">
