@@ -66,3 +66,18 @@ export const getOverduePayments = () => {
 export const getChequesToCollect = () => {
   return api.get("/dashboard/cheques-to-collect");
 };
+
+export const getLorryCreditToCollect = (lorry_id) =>
+  api.get("/dashboard/lorry/credit-to-collect", {
+    params: { lorry_id },
+  });
+
+export const getLorryChequesToCollect = (lorry_id) =>
+  api.get("/dashboard/lorry/cheques-to-collect", {
+    params: { lorry_id },
+  });
+
+export const getLorryOverduePayments = (lorry_id) =>
+  api.get("/dashboard/lorry/overdue-payments", {
+    params: { lorry_id },
+  });

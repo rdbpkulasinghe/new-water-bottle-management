@@ -123,13 +123,6 @@ export default function LorryOperatorDistributions() {
               Distributions created from your assigned lorry
             </p>
           </div>
-
-          <button
-            onClick={loadDistributions}
-            className="rounded-lg bg-blue-600 px-5 py-2.5 font-medium text-white hover:bg-blue-700"
-          >
-            Refresh
-          </button>
         </div>
       </div>
 

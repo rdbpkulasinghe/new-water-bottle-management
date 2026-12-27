@@ -11,9 +11,19 @@ export default function OperatorEditPayment({
     payment_status: payment.payment_status,
     payment_method: payment.payment_method,
     cheque_no: payment.cheque_no || "",
+
     cheque_date: payment.cheque_date
       ? String(payment.cheque_date).slice(0, 10)
       : "",
+
+    cheque_due_date: payment.cheque_due_date
+      ? String(payment.cheque_due_date).slice(0, 10)
+      : "",
+
+    credit_due_date: payment.credit_due_date
+      ? String(payment.credit_due_date).slice(0, 10)
+      : "",
+
     remarks: payment.remarks || "",
   });
 
@@ -32,9 +42,14 @@ export default function OperatorEditPayment({
 
     if (
       form.payment_method === "CHEQUE" &&
-      (!form.cheque_no.trim() || !form.cheque_date)
+      (!form.cheque_no || !form.cheque_date || !form.cheque_due_date)
     ) {
-      setError("Cheque number and date required");
+      setError("Cheque number, received date and due date required");
+      return;
+    }
+
+    if (form.payment_method === "CREDIT" && !form.credit_due_date) {
+      setError("Credit due date required");
       return;
     }
 
@@ -51,9 +66,7 @@ export default function OperatorEditPayment({
       setIsOpen(false);
     } catch (err) {
       setError(
-        err.response?.data?.message ||
-          err.message ||
-          "Payment update failed"
+        err.response?.data?.message || err.message || "Payment update failed",
       );
     } finally {
       setLoading(false);
@@ -66,8 +79,12 @@ export default function OperatorEditPayment({
         <h2 className="text-2xl font-bold mb-5">Update Payment</h2>
 
         <div className="bg-blue-50 rounded-lg p-4 mb-5">
-          <p>Invoice: <b>{payment.invoice_number || "-"}</b></p>
-          <p>Customer: <b>{payment.customer_name}</b></p>
+          <p>
+            Invoice: <b>{payment.invoice_number || "-"}</b>
+          </p>
+          <p>
+            Customer: <b>{payment.customer_name}</b>
+          </p>
           <p>
             Amount: <b>Rs. {Number(payment.amount || 0).toFixed(2)}</b>
           </p>
@@ -90,6 +107,7 @@ export default function OperatorEditPayment({
             <option value="CASH">Cash</option>
             <option value="BANK">Bank</option>
             <option value="CHEQUE">Cheque</option>
+            <option value="CREDIT">Credit</option>
           </select>
 
           {form.payment_method === "CHEQUE" && (
@@ -102,10 +120,33 @@ export default function OperatorEditPayment({
                 className="w-full border p-2 rounded"
               />
 
+              <label>Cheque Received Date</label>
               <input
                 type="date"
                 name="cheque_date"
                 value={form.cheque_date}
+                onChange={change}
+                className="w-full border p-2 rounded"
+              />
+
+              <label>Cheque Due Date</label>
+              <input
+                type="date"
+                name="cheque_due_date"
+                value={form.cheque_due_date}
+                onChange={change}
+                className="w-full border p-2 rounded"
+              />
+            </div>
+          )}
+
+          {form.payment_method === "CREDIT" && (
+            <div className="mb-4">
+              <label>Credit Due Date</label>
+              <input
+                type="date"
+                name="credit_due_date"
+                value={form.credit_due_date}
                 onChange={change}
                 className="w-full border p-2 rounded"
               />

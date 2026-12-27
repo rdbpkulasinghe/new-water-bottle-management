@@ -91,7 +91,7 @@ export default function Sidebar({ open, setOpen }) {
     },
     {
       name: "Lorries",
-      path: "/admin/lorries",
+      path: "/lorries",
       icon: <Truck size={20} />,
     },
     {

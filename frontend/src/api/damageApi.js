@@ -24,3 +24,6 @@ export const updateDamageReplacementStatus = (id, status) =>
 
 export const createDistributionDamage = (data) =>
   api.post("/damage/distribution", data);
+
+// LORRY OPERATOR COLLECTION REMINDERS
+

@@ -1,7 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import { useEffect, useState, useCallback } from "react";
 import { getMyLorryPendingPayments } from "../../api/lorryApi";
-
+import LorryCollectionReminders from "./LorryCollectionReminders";
 import { getMyAssignedLorry, getLorryStock } from "../../api/lorryApi";
 import {
   BarChart,
@@ -144,13 +144,6 @@ export default function LorryOperatorDashboard() {
         <h1 className="text-2xl font-bold text-blue-900">
           Lorry Operator Dashboard
         </h1>
-
-        <button
-          onClick={handleLogout}
-          className="bg-red-600 hover:bg-red-700 text-white px-5 py-2 rounded-lg font-semibold"
-        >
-          Logout
-        </button>
       </div>
 
       {/* SUMMARY CARDS */}
@@ -282,6 +275,12 @@ export default function LorryOperatorDashboard() {
           </div>
         </div>
       )}
+      {/* LORRY COLLECTION REMINDERS */}
+      {lorry?.lorry_id && (
+        <div className="mt-7">
+          <LorryCollectionReminders lorryId={lorry.lorry_id} />
+        </div>
+      )}
 
       {/* PRODUCT STOCK CHART */}
       <div className="mt-7 w-full rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
@@ -391,7 +390,6 @@ export default function LorryOperatorDashboard() {
           </table>
         </div>
       </div>
-
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import MainLayout from "./layouts/MainLayout";
 
 import Dashboard from "./pages/Dashboard";
 import Suppliers from "./pages/Suppliers";
@@ -73,6 +74,17 @@ function LorryOperatorRoute({ children }) {
   const roleId = Number(localStorage.getItem("role_id"));
 
   if (!token || roleId !== 4) {
+    return <Navigate to="/" replace />;
+  }
+
+  return children;
+}
+
+function OperatorRoute({ children }) {
+  const token = localStorage.getItem("token");
+  const roleId = Number(localStorage.getItem("role_id"));
+
+  if (!token || roleId !== 2) {
     return <Navigate to="/" replace />;
   }
 
@@ -254,6 +266,16 @@ function App() {
                 <AdLorry />
               </AdminLayout>
             </AdminRoute>
+          }
+        />
+        <Route
+          path="/lorries"
+          element={
+            <OperatorRoute>
+              <MainLayout>
+                <AdLorry />
+              </MainLayout>
+            </OperatorRoute>
           }
         />
         <Route

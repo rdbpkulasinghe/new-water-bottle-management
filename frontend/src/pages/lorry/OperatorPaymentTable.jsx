@@ -21,7 +21,10 @@ export default function OperatorPaymentTable({ payments, onEdit }) {
             <th className="p-3 text-left">Amount</th>
             <th className="p-3 text-left">Status</th>
             <th className="p-3 text-left">Method</th>
-            <th className="p-3 text-left">Cheque</th>
+            <th className="p-3 text-left">Cheque No</th>
+            <th className="p-3 text-left">Cheque Received</th>
+            <th className="p-3 text-left">Cheque Due</th>
+            <th className="p-3 text-left">Credit Due</th>
             <th className="p-3 text-left">Remark</th>
             <th className="p-3 text-left">Action</th>
           </tr>
@@ -30,7 +33,7 @@ export default function OperatorPaymentTable({ payments, onEdit }) {
         <tbody>
           {payments.length === 0 ? (
             <tr>
-              <td colSpan="8" className="p-6 text-center text-gray-500">
+              <td colSpan="11" className="p-6 text-center text-gray-500">
                 No payments found
               </td>
             </tr>
@@ -60,23 +63,32 @@ export default function OperatorPaymentTable({ payments, onEdit }) {
                         : "bg-yellow-100 text-yellow-700 px-3 py-1 rounded-full text-sm"
                     }
                   >
-                    {p.payment_status}
+                    {p.payment_status || "-"}
                   </span>
                 </td>
 
                 <td className="p-3">{p.payment_method || "-"}</td>
 
                 <td className="p-3">
-                  {p.payment_method === "CHEQUE" ? (
-                    <div>
-                      <p>{p.cheque_no || "-"}</p>
-                      <p className="text-xs text-gray-500">
-                        {formatDate(p.cheque_date)}
-                      </p>
-                    </div>
-                  ) : (
-                    "-"
-                  )}
+                  {p.payment_method === "CHEQUE" ? p.cheque_no || "-" : "-"}
+                </td>
+
+                <td className="p-3">
+                  {p.payment_method === "CHEQUE"
+                    ? formatDate(p.cheque_date)
+                    : "-"}
+                </td>
+
+                <td className="p-3">
+                  {p.payment_method === "CHEQUE"
+                    ? formatDate(p.cheque_due_date)
+                    : "-"}
+                </td>
+
+                <td className="p-3">
+                  {p.payment_method === "CREDIT"
+                    ? formatDate(p.credit_due_date)
+                    : "-"}
                 </td>
 
                 <td className="p-3">{p.remarks || "-"}</td>

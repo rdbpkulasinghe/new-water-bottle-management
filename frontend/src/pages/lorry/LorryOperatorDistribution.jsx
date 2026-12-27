@@ -2,6 +2,9 @@ import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Select from "react-select";
 import { Trash2 } from "lucide-react";
+import "../../components/print/thermalPrint.css";
+import PrintButton from "../../components/print/PrintButton";
+import ThermalInvoice from "../../components/print/ThermalInvoice";
 
 import { getCustomers } from "../../api/customerApi";
 import {
@@ -27,10 +30,11 @@ export default function LorryOperatorDistribution() {
   const [customers, setCustomers] = useState([]);
   const [stock, setStock] = useState([]);
   const [lorry, setLorry] = useState(null);
+  const [isSaved, setIsSaved] = useState(false);
+  const [printData, setPrintData] = useState(null);
 
   const [formData, setFormData] = useState({
     customer_id: "",
-    distribution_date: new Date().toLocaleDateString("en-CA"),
     book_invoice_no: "",
     payment_method: "Cash",
     remarks: "",
@@ -163,10 +167,6 @@ export default function LorryOperatorDistribution() {
       validation.customer_id = "Customer required";
     }
 
-    if (!formData.distribution_date) {
-      validation.distribution_date = "Date required";
-    }
-
     items.forEach((item, index) => {
       if (!item.stock_owner) {
         validation[`owner_${index}`] = "Stock owner required";
@@ -250,14 +250,14 @@ export default function LorryOperatorDistribution() {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
+    if (isSaved) return;
+
     setError("");
 
     const validation = validateForm();
     setErrors(validation);
 
-    if (Object.keys(validation).length > 0) {
-      return;
-    }
+    if (Object.keys(validation).length > 0) return;
 
     try {
       setSaving(true);
@@ -265,7 +265,6 @@ export default function LorryOperatorDistribution() {
       const payload = {
         user_id: Number(userId),
         customer_id: Number(formData.customer_id),
-        distribution_date: formData.distribution_date,
         book_invoice_no: formData.book_invoice_no || null,
         payment_method: formData.payment_method,
         remarks: formData.remarks || null,
@@ -281,11 +280,51 @@ export default function LorryOperatorDistribution() {
         ),
       };
 
-      await createLorryDistribution(payload);
+      const response = await createLorryDistribution(payload);
 
-      alert("Lorry distribution saved successfully!");
+      const invoice = response.data?.invoice || {};
 
-      navigate("/lorry-operator/stock");
+      const selectedCustomer = customers.find(
+        (c) => String(c.customer_id) === String(formData.customer_id),
+      );
+
+      const invoiceItems = items.map((item) => {
+        const product = stock.find(
+          (s) => String(s.product_id) === String(item.product_id),
+        );
+
+        const quantity = item.selected_batches.reduce(
+          (sum, batch) => sum + Number(batch.quantity || 0),
+          0,
+        );
+
+        return {
+          name: product?.product_name || "Product",
+          size: item.stock_size || product?.size || "",
+          quantity,
+          unit_price: Number(item.unit_price),
+        };
+      });
+
+      setPrintData({
+        invoiceNo:
+          invoice.invoice_number ||
+          invoice.invoiceNo ||
+          formData.book_invoice_no ||
+          String(response.data.distribution_id),
+
+        created_at: new Date().toISOString(),
+
+        customer: selectedCustomer?.customer_name || "",
+
+        items: invoiceItems,
+
+        total: grandTotal,
+      });
+
+      setIsSaved(true);
+
+      setError("");
     } catch (err) {
       console.error("Create Lorry Distribution Error:", err);
 
@@ -330,14 +369,6 @@ export default function LorryOperatorDistribution() {
             </p>
           )}
         </div>
-
-        <button
-          type="button"
-          onClick={() => navigate("/lorry-operator/stock")}
-          className="rounded-lg bg-gray-600 px-4 py-2 text-white hover:bg-gray-700"
-        >
-          Back to My Lorry Stock
-        </button>
       </div>
 
       {error && (
@@ -400,26 +431,6 @@ export default function LorryOperatorDistribution() {
                 {errors.customer_id && (
                   <p className="mt-1 text-xs text-red-500">
                     {errors.customer_id}
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-sm font-medium text-gray-700">
-                  Distribution Date *
-                </label>
-
-                <input
-                  type="date"
-                  name="distribution_date"
-                  value={formData.distribution_date}
-                  onChange={handleChange}
-                  className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm"
-                />
-
-                {errors.distribution_date && (
-                  <p className="mt-1 text-xs text-red-500">
-                    {errors.distribution_date}
                   </p>
                 )}
               </div>
@@ -892,6 +903,7 @@ export default function LorryOperatorDistribution() {
               <option value="Cash">Cash</option>
               <option value="Cheque">Cheque</option>
               <option value="Bank">Bank</option>
+              <option value="Credit">Credit</option>
             </select>
           </div>
 
@@ -922,14 +934,31 @@ export default function LorryOperatorDistribution() {
               Cancel
             </button>
 
-            <button
-              type="submit"
-              disabled={saving}
-              className="rounded-lg bg-blue-600 px-7 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
-            >
-              {saving ? "Saving..." : "Save Distribution"}
-            </button>
+            <div className="flex gap-3">
+              {/* PRINT BUTTON */}
+              <PrintButton disabled={!isSaved || !printData} />
+
+              {/* SAVE BUTTON */}
+              <button
+                type="submit"
+                disabled={saving || isSaved}
+                className={`rounded-lg px-7 py-2.5 text-sm font-semibold text-white ${
+                  isSaved
+                    ? "bg-gray-400 cursor-not-allowed"
+                    : "bg-blue-600 hover:bg-blue-700"
+                }`}
+              >
+                {saving
+                  ? "Saving..."
+                  : isSaved
+                    ? "✓ Saved"
+                    : "Save Distribution"}
+              </button>
+            </div>
           </div>
+
+          {/* THERMAL INVOICE */}
+          {printData && <ThermalInvoice {...printData} />}
         </form>
       )}
     </div>
