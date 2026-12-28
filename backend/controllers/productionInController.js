@@ -120,10 +120,12 @@ const getProductionInById = async (req, res) => {
   }
 };
 
+
 const getAutomaticMaterialId = async (connection, typeName, sizeName) => {
   const [rows] = await connection.query(
     `
-    SELECT rm.material_id
+    SELECT
+      rm.material_id
     FROM raw_material rm
     JOIN material_type mt
       ON rm.material_type_id = mt.material_type_id
@@ -133,18 +135,32 @@ const getAutomaticMaterialId = async (connection, typeName, sizeName) => {
       AND TRIM(ms.size_name) = ?
       AND rm.is_active = 1
       AND rm.customer_id IS NULL
-    ORDER BY rm.material_id ASC
+    ORDER BY
+      CASE
+        WHEN EXISTS (
+          SELECT 1
+          FROM raw_material_stock rms
+          WHERE rms.material_id = rm.material_id
+            AND rms.customer_id IS NULL
+            AND rms.current_balance > 0
+        ) THEN 0
+        ELSE 1
+      END ASC,
+      rm.material_id DESC
     LIMIT 1
     `,
     [typeName, sizeName],
   );
 
   if (rows.length === 0) {
-    throw new Error(`${typeName} - ${sizeName} material not found`);
+    throw new Error(
+      `${typeName} - ${sizeName} material not found`
+    );
   }
 
   return Number(rows[0].material_id);
 };
+
 
 const createProductionIn = async (req, res) => {
   const connection = await db.getConnection();
@@ -429,7 +445,7 @@ const createProductionIn = async (req, res) => {
           "Lid Type",
           "Common",
         );
-
+console.log("COMMON LID ID:", commonLidMaterialId);
         stockIssueItems.push({
           material_id: commonLidMaterialId,
           quantity: totalBottleQuantity,
@@ -1130,7 +1146,7 @@ const updateProductionIn = async (req, res) => {
 
     // 11. GET 19L BOTTLE IDs
     const [nineteenLRows] = await connection.query(
-        `
+      `
     SELECT material_name_id
     FROM material_names
     WHERE TRIM(material_name) = ?
@@ -1190,7 +1206,7 @@ const updateProductionIn = async (req, res) => {
       "Lid Type",
       "Common",
     );
-
+    console.log("COMMON LID ID:", commonLidMaterialId);
     // COMMON LID QUANTITY
     const totalLidQuantity = totalBottleQuantity + extraLids;
 
@@ -1214,12 +1230,13 @@ const updateProductionIn = async (req, res) => {
         "Lid Type",
         "5L Lid",
       );
-
+console.log("5L LID ID:", fiveLitreLidMaterialId);
       const fiveLitreHandleMaterialId = await getAutomaticMaterialId(
         connection,
         "Handle Type",
         "5L Handle",
       );
+console.log("5L HANDLE ID:", fiveLitreHandleMaterialId);
 
       fiveLitreAutomaticMaterials.push(
         {
@@ -1359,7 +1376,7 @@ const updateProductionIn = async (req, res) => {
       `,
             [materialNameId],
           );
-
+console.log("COMMON LID STOCKS:", stocks);
       const totalStock = stocks.reduce(
         (sum, stock) => sum + Number(stock.current_balance),
         0,
